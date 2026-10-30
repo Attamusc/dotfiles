@@ -66,7 +66,16 @@ cat >"$settings_home/.claude/settings.json" <<'JSON'
   "modelSettings": { "claude-opus-5-5": { "effortLevel": "high" } },
   "hooks": {
     "PreToolUse": [
-      { "matcher": "Edit", "hooks": [{ "type": "command", "command": "echo keep-me" }] }
+      { "matcher": "Edit", "hooks": [{ "type": "command", "command": "echo keep-me" }] },
+      {
+        "matcher": "Bash|Read",
+        "hooks": [
+          { "type": "command", "command": "node old/command-safety.mjs" },
+          { "type": "command", "command": "echo preserve-this-unrelated-hook", "timeout": 23 },
+          { "type": "prompt", "prompt": "Check command-safety.mjs usage" }
+        ]
+      },
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "node duplicate/command-safety.mjs" }] }
     ],
     "Stop": [ { "hooks": [{ "type": "command", "command": "echo stop" }] } ]
   }
@@ -81,8 +90,17 @@ jq -e '.theme == "auto" and .modelSettings["claude-opus-5-5"].effortLevel == "hi
 jq -e '.hooks.Stop | length == 1' "$merged" >/dev/null || fail "settings merge dropped other hook events"
 jq -e '[.hooks.PreToolUse[] | select(.matcher == "Edit")] | length == 1' "$merged" >/dev/null ||
   fail "settings merge dropped an unrelated PreToolUse hook"
-jq -e '[.hooks.PreToolUse[] | select(tostring | contains("command-safety.mjs"))] | length == 1' "$merged" >/dev/null ||
+jq -e '[.hooks.PreToolUse[] | select(.matcher == "Bash|Read")] == [
+  {"matcher": "Bash|Read", "hooks": [
+    {"type": "command", "command": "echo preserve-this-unrelated-hook", "timeout": 23},
+    {"type": "prompt", "prompt": "Check command-safety.mjs usage"}
+  ]}
+]' "$merged" >/dev/null || fail "settings merge dropped unrelated hooks from a shared entry"
+jq -e '[.hooks.PreToolUse[].hooks[] | select(.type == "command") |
+  select(.command | contains("command-safety.mjs"))] | length == 1' "$merged" >/dev/null ||
   fail "settings merge did not leave exactly one command-safety hook"
+chezmoi_in "$ROOT" "$settings_home" cat "$settings_home/.claude/settings.json" >"$WORK/merged-again.json"
+cmp -s "$merged" "$WORK/merged-again.json" || fail "settings merge is not idempotent"
 
 empty_home="$WORK/empty-home"
 chezmoi_in "$ROOT" "$empty_home" apply --exclude scripts "$empty_home/.claude"
