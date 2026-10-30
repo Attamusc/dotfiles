@@ -20,9 +20,17 @@ GUARD = {
 raw = sys.stdin.read()
 settings = json.loads(raw) if raw.strip() else {}
 hooks = settings.setdefault("hooks", {})
-hooks["PreToolUse"] = [
-    entry for entry in hooks.get("PreToolUse", []) if MARKER not in json.dumps(entry)
-] + [GUARD]
+entries = []
+for entry in hooks.get("PreToolUse", []):
+    remaining = [
+        hook for hook in entry["hooks"]
+        if not (hook.get("type") == "command" and MARKER in hook.get("command", ""))
+    ]
+    if len(remaining) == len(entry["hooks"]):
+        entries.append(entry)
+    elif remaining:
+        entries.append({**entry, "hooks": remaining})
+hooks["PreToolUse"] = entries + [GUARD]
 
 json.dump(settings, sys.stdout, indent=2)
 sys.stdout.write("\n")
