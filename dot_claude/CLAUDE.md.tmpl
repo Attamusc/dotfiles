@@ -1,0 +1,63 @@
+{{- /*
+  Claude Code's user-level instructions.
+
+  The working principles and skill triggers are lifted from Pi's AGENTS.md at
+  apply time so there is one source. Sections that describe Pi's runtime (its
+  persona, Herdr, subagent tooling, MCP, skills layout) stay out. A renamed or
+  removed heading fails the apply instead of silently dropping guidance.
+*/ -}}
+{{- $pi := include "dot_pi/agent/AGENTS.md" -}}
+{{- $sections := list
+      "Proactive Mindset"
+      "Professional Objectivity"
+      "Prose Discipline"
+      "Keep It Simple"
+      "Think Forward"
+      "Respect Project Convention Files"
+      "Read Before You Edit"
+      "Try Before Asking"
+      "Test As You Build"
+      "Verify Before Claiming Done"
+      "Investigate Before Fixing" -}}
+{{- $claudePiSkills := list "commit" -}}
+{{- $chunks := splitList "\n### " $pi -}}
+{{- $sharedSkills := joinPath .chezmoi.sourceDir "dot_agents/skills" -}}
+# Working agreement
+
+These principles are shared with Pi, OpenCode and Copilot. When a caller narrows your scope or tools (for example, a Pi reviewer seat that allows only Read, Glob and Grep), the caller's instructions win over this file.
+
+## Core Principles
+{{- range $name := $sections }}
+{{- $found := "" }}
+{{- range $chunks }}
+{{- if hasPrefix (printf "%s\n" $name) . }}{{ $found = . }}{{ end }}
+{{- end }}
+{{- if not $found }}{{ fail (printf "dot_claude/CLAUDE.md.tmpl: section %q not found in dot_pi/agent/AGENTS.md" $name) }}{{ end }}
+{{- $body := regexReplaceAll "\\n+-{3,}\\s*$" (index (splitList "\n## " $found) 0) "" | trim }}
+
+### {{ $body }}
+{{- end }}
+
+## Delegate to Subagents
+
+Use the `Agent` tool when parallel work reduces elapsed time, or when an independent specialist review mitigates security, data-integrity, integration-contract or irreversible-operation risk. Otherwise do the work yourself. Say in one line which subagent you are starting and why.
+
+## Skill Triggers
+
+Skills provide specialized instructions for specific tasks. Load them when the context matches.
+{{ range $chunks }}
+{{- if hasPrefix "Skill Triggers\n" . }}
+{{- range splitList "\n" . }}
+{{- if or (hasPrefix "| When" .) (hasPrefix "|---" .) }}
+{{ . }}
+{{- else if hasPrefix "| " . }}
+{{- $skill := regexFind "`[a-z0-9-]+`" (last (initial (splitList "|" .))) | trimAll "`" }}
+{{- if and $skill (or (has $skill $claudePiSkills) (stat (joinPath $sharedSkills $skill))) }}
+{{ . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+Use the `commit` skill for every commit. For prose going out under the user's name, `write-like-me` sets the target voice and `avoid-ai-writing` supplies the audit checklist; where they disagree, `write-like-me` wins.
