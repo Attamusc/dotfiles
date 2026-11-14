@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+# Merge the command-safety hook into ~/.claude/settings.json without owning the
+# file: Claude Code and /config write other keys here. chezmoi passes the
+# current contents on stdin and writes back stdout. Any earlier copy of the hook
+# is replaced, so repeated applies leave exactly one; other keys keep their order.
+import json
+import sys
+
+MARKER = "command-safety.mjs"
+GUARD = {
+    "matcher": "Bash",
+    "hooks": [
+        {
+            "type": "command",
+            "command": 'node --no-warnings "$HOME/.claude/hooks/command-safety.mjs"',
+        }
+    ],
+}
+
+raw = sys.stdin.read()
+settings = json.loads(raw) if raw.strip() else {}
+hooks = settings.setdefault("hooks", {})
+hooks["PreToolUse"] = [
+    entry for entry in hooks.get("PreToolUse", []) if MARKER not in json.dumps(entry)
+] + [GUARD]
+
+json.dump(settings, sys.stdout, indent=2)
+sys.stdout.write("\n")
