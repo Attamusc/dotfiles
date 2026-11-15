@@ -99,7 +99,7 @@ paths after an upgrade.
 | Spin | mise Go backend | mise Go backend |
 | Fedora package gaps | — | mise/Aqua |
 | Pi | mise npm backend | mise npm backend |
-| OpenCode V2 | Homebrew `anomalyco/tap/opencode-v2` | mise npm `@opencode/cli@2.0.28` |
+| OpenCode V2 | Homebrew `anomalyco/tap/opencode-v2` | mise npm `@opencode/cli@2.4.0` |
 | Copilot CLI | Homebrew cask | mise npm backend |
 | Datadog Pup CLI and product skills | Homebrew + `~/.agents/skills/` | — |
 | Neovim | Bob stable | Bob stable |
@@ -111,6 +111,8 @@ platforms. To upgrade Pi, change that pin, preview and apply the managed mise
 config, then run `mise install npm:@earendil-works/pi-coding-agent`. Use mise for
 Pi itself, not `pi update` or a separate global npm install. Pi extension package
 pins are separate and reconcile only through the per-package setup hook.
+On Fedora, mise allows only OpenCode's own npm postinstall script for that tool.
+The script installs the matching platform binary.
 
 The shared mise configuration sets `upgrade.auto_prune = false` to disable
 removal scheduling by `mise upgrade`. Machine-local settings or environment
@@ -205,6 +207,11 @@ unowned existing targets rather than overwriting them. A pin change that retains
 the same version-directory name also requires moving that directory aside
 explicitly before rerunning setup. Source changes belong in this repository;
 installed artifacts are outputs, not configuration to edit.
+
+On Fedora, the optional Go backend still uses the tested gopls v0.23.0 and
+Go 1.26.5 pair, independent of the shared Go version. If provisioning the
+optional Go backend on a new machine, install Go 1.26.5 separately with
+`mise install go@1.26.5`.
 
 Open a fresh shell and start a new Pi process after setup. `/reload` refreshes
 extensions but cannot import environment changes into an existing process.

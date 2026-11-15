@@ -745,26 +745,29 @@ assert fedora_config["env"] == {
 darwin = darwin_config["tools"]
 fedora = fedora_config["tools"]
 shared = {
-    "go": "1.26",
+    "go": "1.27",
     "go:github.com/attamusc/spin": {
         "version": "0.1.0",
         "depends": "go",
     },
-    "node": "25.8.1",
-    "rust": "1.97",
-    "npm:@earendil-works/pi-coding-agent": "1.3.0",
+    "node": "26.13.1",
+    "rust": "1.100",
+    "npm:@earendil-works/pi-coding-agent": "1.6.0",
 }
 assert darwin == shared
 assert fedora == {
     **shared,
     "bob": "4",
     "ghq": "1",
-    "herdr": "0.9.1",
-    "jj": "0.44.0",
-    "jjui": "0.10.9",
-    "lazygit": "0.64.0",
+    "herdr": "0.9.5",
+    "jj": "0.47.1",
+    "jjui": "0.10.13",
+    "lazygit": "0.66.3",
     "npm:@github/copilot": "1",
-    "npm:@opencode/cli": "2.0.28",
+    "npm:@opencode/cli": {
+        "version": "2.4.0",
+        "allow_builds": ["@opencode/cli"],
+    },
     "sheldon": "0.8.5",
     "starship": "1",
     "television": "0.15.9",
@@ -1209,7 +1212,7 @@ for package in settings["packages"]:
     if package.startswith("git:github.com/Attamusc/"):
         assert re.search(r"@[0-9a-f]{40}$", package)
 assert mcp == {"mcpServers": {}}
-assert settings["lastChangelogVersion"] == "1.3.0"
+assert settings["lastChangelogVersion"] == "1.5.0"
 assert settings["quietStartup"] is True
 assert opencode == {
     "model": "github-copilot/gpt-6-sol",
