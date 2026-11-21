@@ -25,8 +25,8 @@ OpenCode's different discovery models.
   only through its `dd-audit` root instead of registering every workflow as an
   independent skill. Pi already stops discovery at the root skill.
 - Chezmoi deploys this bundle only on macOS.
-- Pup is read-only by default. The upstream API-key deletion remediation is
-  unavailable unless the user deliberately changes that local policy.
+- Use `pup --read-only` for audits. Audit work does not authorize the upstream
+  API-key deletion remediation.
 
 ## Re-sync
 

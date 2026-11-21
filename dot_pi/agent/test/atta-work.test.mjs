@@ -83,6 +83,10 @@ for (const intent of ['investigate','recurring','poc','implement']) test(`mock: 
   assert.equal(wf.calls.filter(s=>s.agent==='maker').length,intent==='investigate'?0:1);
   assert.equal(wf.calls.some(s=>s.label.startsWith('alternative')),false);
   for (const s of wf.calls) { assert.equal(s.cwd,wf.cwd); assert.equal(s.isolate,false); assert.equal(s.taskOutcome,'observe'); assert.equal(s.timeoutMs,480000); assert.match(s.model,/^github-copilot\//); assert.equal(s.thinking,'high'); }
+  for (const s of wf.calls) {
+    assert.match(s.task, /Use pup --read-only for Datadog queries/);
+    assert.match(s.task, /No nested delegation, workflow invocation, publishing, PR push, merging, live service mutation/);
+  }
 });
 test('mock: investigate and recurring prompts prioritize decision evidence and honest closure', async()=> {
   for (const intent of ['investigate','recurring']) {

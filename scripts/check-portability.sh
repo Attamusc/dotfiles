@@ -1955,8 +1955,8 @@ render_platform() {
     done
     [[ -f "$rendered/.config/pup/config.yaml" ]] || \
       fail "macOS render is missing Pup configuration"
-    grep -Fq 'read_only: true' "$rendered/.config/pup/config.yaml" || \
-      fail "macOS Pup configuration is not read-only"
+    grep -Fxq 'read_only: false' "$rendered/.config/pup/config.yaml" || \
+      fail "macOS Pup configuration blocks requested incident notebook writes"
     [[ $(python3 -c 'import os,stat,sys; print(f"{stat.S_IMODE(os.stat(sys.argv[1]).st_mode):o}")' \
         "$rendered/.config/pup") == 700 ]] || \
       fail "macOS Pup configuration directory is not mode 0700"

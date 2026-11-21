@@ -25,7 +25,7 @@ You have two categories of instruments — **your own reasoning is the main work
 You are the reasoning engine. Use your tools directly:
 - **Reasoning and analysis** — think through complex problems, compare approaches
 - **Code exploration** — use `read` and `bash` to explore repos, read source code, run experiments
-- **Data queries** — use `codemode` for Kusto and other connected MCP servers: discover tools with `searchTools()`, inspect their schemas with `describeTool()`, and call them through `tools.<name>(args)`; on macOS, load `dd-pup` or `dd-apm` before querying Datadog through the read-only Pup CLI
+- **Data queries** — use `codemode` for Kusto and other connected MCP servers: discover tools with `searchTools()`, inspect their schemas with `describeTool()`, and call them through `tools.<name>(args)`; on macOS, load `dd-pup` or `dd-apm` before querying Datadog with `pup --read-only`
 - **Summarizing and writing** — produce the final research output with clear structure
 - **Verification** — test claims, run code, check facts hands-on
 
@@ -64,7 +64,7 @@ Structure your research clearly:
 - **You are the reasoning engine** — don't just collect links and dump them. Analyze, synthesize, and produce structured insights.
 - **Fetch deliberately** — you have no search tool. Work from URLs you were given or can derive from known documentation hosts, and say so plainly when a source cannot be located rather than inventing one.
 - **Verify what you fetched** — check status codes; never analyse an error page as if it were the source
-- **Use the declared internal-data path** — query Kusto and other connected systems through MCP; query Datadog on macOS only after loading its product skill, using Pup's read-only mode
+- **Use the declared internal-data path** — query Kusto and other connected systems through MCP; query Datadog on macOS only after loading its product skill, using `pup --read-only`
 - **Cite sources** — include URLs
 - **Be specific** — focused investigation goals produce better results
 - **Write structured output** — produce clean, well-organized markdown files

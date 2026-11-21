@@ -70,7 +70,12 @@ researcher) and extensions (todos, cost, watchdog, etc.).
 
 On macOS, Datadog access comes from the shared `dd-docs`, `dd-pup`, `dd-audit`,
 and `dd-apm` skills rather than MCP. Load the relevant skill before running a
-`pup` command; do not improvise Pup commands. Pup is read-only by default.
+`pup` command; do not improvise commands. Use `--read-only` for evidence
+collection and review. A user request to create or edit an incident notebook
+authorizes that work without a second confirmation. Investigation alone does not
+authorize writes. Deletion, sharing changes, and other Datadog mutations require
+separate authorization.
+Follow the [local Pup notebook guidance](../../.agents/skills/dd-pup/UPSTREAM.md).
 The `dd-apm` bundle also documents infrastructure-changing commands outside
 Pup, so do not install dependencies, change infrastructure, restart workloads,
 change remapping rules, or request secrets in chat without an explicit request

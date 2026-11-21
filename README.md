@@ -161,8 +161,11 @@ shared bootstrap. Slow starts can use `PI_LSP_TIMEOUT_MS=30000 pi` (default
 
 Datadog is the macOS exception: the official Pup CLI and pinned `dd-docs`,
 `dd-pup`, `dd-audit`, and `dd-apm` skills are installed for Pi and OpenCode.
-Pup defaults to enforced read-only mode, and OAuth credentials remain in Pup's
-secure machine-local storage. Fedora renders none of this Datadog configuration.
+Use `pup --read-only` for evidence collection and reviews. Direct Pi and OpenCode
+work may create or edit incident notebooks when requested. See the [local Pup
+notebook guidance](dot_agents/skills/dd-pup/UPSTREAM.md) for commands and scoped
+OAuth setup. Credentials remain in Pup's secure machine-local storage. Fedora
+renders none of this Datadog configuration.
 
 ### Optional native LSP setup through chezmoi
 

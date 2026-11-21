@@ -1,3 +1,2 @@
-# Datadog access from Pi and OpenCode is investigative by default.
-# This blocks Pup write commands and limits OAuth login to read-only scopes.
-read_only: true
+# Do not block writes at the CLI level. Pass --read-only for evidence queries.
+read_only: false

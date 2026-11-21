@@ -26,9 +26,10 @@ OpenCode's different discovery models.
   five names and otherwise collide. Pi stops at the root skill, but both hosts
   now expose the same four top-level Datadog skills.
 - Chezmoi deploys this bundle only on macOS.
-- Pup is read-only by default. Higher-priority Pi and OpenCode instructions
-  prohibit infrastructure changes, dependency installation, and secret entry
-  in chat unless the user explicitly requests and authorizes the operation.
+- Use `pup --read-only` for evidence collection. Higher-priority Pi and
+  OpenCode instructions prohibit infrastructure changes, dependency
+  installation, and secret entry in chat unless the user explicitly requests
+  and authorizes the operation.
 
 ## Re-sync
 

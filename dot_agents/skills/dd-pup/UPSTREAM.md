@@ -22,4 +22,21 @@ upstream update changed `SKILL.md`.
 - Pi and OpenCode discover it through `~/.agents/skills/`.
 - Pup is installed separately through the official `datadog-labs/pack`
   Homebrew tap; agents do not use Pup to install skills.
-- `~/.config/pup/config.yaml` enables Pup's enforced read-only mode by default.
+- The managed config removes the blanket CLI write block. Datadog still
+  enforces the active credentials’ permissions; the config is not a notebook-only
+  filter. Use `pup --read-only` for evidence collection and review.
+
+## Incident notebooks (Pup 2.0)
+
+When the user requests an incident notebook, use
+`pup notebooks create --file notebook.json`. For requested additions to an existing notebook, prefer
+`pup notebooks edit <notebook-id> --file cells.json` with an array of cells;
+`update` replaces the whole notebook. Verify the result with
+`pup --read-only notebooks get <notebook-id>` and return the notebook link.
+Use `notebooks search` rather than the pinned skill's old `notebooks list` command.
+
+For evidence-only OAuth setup, use `pup auth login --read-only`. If the
+existing OAuth session lacks `notebooks_write`, have the user run
+`pup auth login --read-only --extra-scopes notebooks_write` against the intended
+site and org. This adds notebook write access to the read scopes without
+requesting other default write scopes. Do not log the user in automatically.
