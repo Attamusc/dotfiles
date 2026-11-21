@@ -622,20 +622,19 @@ alias v copy o oo l ll la cdot</code></pre>
         </div>
       </section>
 
-      <section class="step" id="step-5" data-title="Bob and core ownership" data-status="pending" style="--order: 5">
+      <section class="step" id="step-5" data-title="Bob ownership" data-status="pending" style="--order: 5">
         <header class="step-head">
           <span class="step-number">05</span>
-          <h2>Confirm Bob and hunk-review ownership</h2>
+          <h2>Confirm Bob owns Neovim</h2>
           <span class="kind">Read only</span>
         </header>
         <div class="step-body">
           <div class="command">
             <div class="command-bar"><span>Fedora terminal</span><button class="copy-button" type="button">Copy</button></div>
             <pre><code>command -v nvim
-echo "$BOB_CONFIG"
-~/.local/bin/pi-hunk-review-core --version</code></pre>
+echo "$BOB_CONFIG"</code></pre>
           </div>
-          <div class="expectation"><strong>Pass</strong><p>Neovim is <code>~/.local/share/bob/nvim-bin/nvim</code>, Bob config is <code>~/.config/bob/config.toml</code>, and the core reports <code>pi-hunk-review-core v0.1.1</code>.</p></div>
+          <div class="expectation"><strong>Pass</strong><p>Neovim is <code>~/.local/share/bob/nvim-bin/nvim</code>, and Bob config is <code>~/.config/bob/config.toml</code>.</p></div>
           <div class="verdict">
             <button class="state-button pass" data-state="pass" type="button">Pass</button>
             <button class="state-button fail" data-state="fail" type="button">Fail</button>
@@ -655,7 +654,7 @@ echo "$BOB_CONFIG"
             <div class="command-bar"><span>Fedora terminal</span><button class="copy-button" type="button">Copy</button></div>
             <pre><code>nvim --headless '+qa'</code></pre>
           </div>
-          <div class="expectation"><strong>Pass</strong><p>The process exits successfully without missing local-plugin, Lua, hunk-review, Mason-installation, or Treesitter-toolchain errors. Headless startup must not schedule asynchronous editor-tool installations.</p></div>
+          <div class="expectation"><strong>Pass</strong><p>The process exits successfully without missing local-plugin, Lua, Mason-installation, or Treesitter-toolchain errors. Headless startup must not schedule asynchronous editor-tool installations.</p></div>
           <div class="verdict">
             <button class="state-button pass" data-state="pass" type="button">Pass</button>
             <button class="state-button fail" data-state="fail" type="button">Fail</button>
@@ -695,9 +694,9 @@ echo "$BOB_CONFIG"
           <p>The filter shows only public package declarations and hides local paths and unrelated private entries.</p>
           <div class="command">
             <div class="command-bar"><span>Fedora terminal</span><button class="copy-button" type="button">Copy</button></div>
-            <pre><code>pi list | grep -E '^  git:github.com/(HazAT/(glimpse|pi-autoresearch)|carderne/pi-nvim|Attamusc/(pi-interactive-subagents|pi-television|pi-hunk-review|pi-lsp|pi-workflows))'</code></pre>
+            <pre><code>pi list | grep -E '^  git:github.com/(HazAT/(glimpse|pi-autoresearch)|carderne/pi-nvim|Attamusc/(pi-interactive-subagents|pi-television|pi-lsp|pi-workflows))'</code></pre>
           </div>
-          <div class="expectation"><strong>Pass</strong><p>Eight public package lines appear (built-in MCP is not a package), including <code>git:github.com/Attamusc/pi-hunk-review@v0.1.1</code>, with no package-loading error.</p></div>
+          <div class="expectation"><strong>Pass</strong><p>Seven public package lines appear (built-in MCP is not a package), with no package-loading error.</p></div>
           <div class="verdict">
             <button class="state-button pass" data-state="pass" type="button">Pass</button>
             <button class="state-button fail" data-state="fail" type="button">Fail</button>

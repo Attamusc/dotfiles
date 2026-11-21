@@ -2,7 +2,7 @@
 
 ## Bootstrap and validation commands
 
-- Bootstrap or re-apply the dotfiles from the repo root with `./install.sh`. Supported targets are macOS and Fedora 44; unsupported platforms stop before chezmoi applies files. Authenticate Git and `gh` for the private `Attamusc/pi-hunk-review` repository before bootstrap.
+- Bootstrap or re-apply the dotfiles from the repo root with `./install.sh`. Supported targets are macOS and Fedora 44; unsupported platforms stop before chezmoi applies files. Authenticate Git and `gh` for the private `Attamusc/pi-lsp` repository before bootstrap.
 - Run `scripts/check-portability.sh` for the fast, non-mutating repository contract check. Use `chezmoi status`, `chezmoi diff`, and `chezmoi managed` to preview host changes.
 - Validation combines the portability check with targeted checks for the files changed. The portability check renders isolated macOS and Fedora configurations; it never applies home-directory state.
 

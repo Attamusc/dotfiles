@@ -23,10 +23,9 @@ tmux remains available as an interactive terminal tool, not an agent fallback.
 
 ## Before bootstrap
 
-The `Attamusc/pi-hunk-review` and `Attamusc/pi-lsp` repositories are private.
-Authenticate Git and GitHub CLI before running the dotfiles installer on a new
-host. The account must be able to clone both repositories and download the
-pi-hunk-review release assets.
+The `Attamusc/pi-lsp` repository is private. Authenticate Git and GitHub CLI
+before running the dotfiles installer on a new host, using an account that can
+clone the repository.
 
 ```sh
 gh auth login
@@ -56,9 +55,8 @@ lifecycle:
 3. Configure Fedora's login shell and install TPM.
 4. Apply managed files.
 5. Install the mise-managed language toolchain and Spin.
-6. Install the checksum-verified pi-hunk-review core release.
-7. Activate Bob's stable Neovim.
-8. Reconcile pinned Pi packages and install Herdr's managed Pi integration.
+6. Activate Bob's stable Neovim.
+7. Reconcile pinned Pi packages and install Herdr's managed Pi integration.
 
 Package-manager, download, checksum, and command-verification failures stop the
 responsible stage. Re-running `./install.sh` resumes the idempotent stages.
@@ -104,7 +102,6 @@ paths after an upgrade.
 | Datadog Pup CLI and product skills | Homebrew + `~/.agents/skills/` | — |
 | Neovim | Bob stable | Bob stable |
 | Neovim parser toolchain | Xcode compiler + Homebrew tree-sitter CLI | DNF GCC + tree-sitter CLI |
-| pi-hunk-review core | Authenticated release archive | Authenticated release archive |
 
 Pi's exact version is pinned in `dot_config/mise/config.toml.tmpl` for both
 platforms. To upgrade Pi, change that pin, preview and apply the managed mise
