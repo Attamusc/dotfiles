@@ -210,6 +210,12 @@ Open a fresh shell and start a new Pi process after setup. `/reload` refreshes
 extensions but cannot import environment changes into an existing process.
 Neither the global Ruby gem set nor the ordinary Rust default is changed.
 
+## Connect Herdr App to a Codespace
+
+`herdr-codespace connect <codespace-name> --cwd /workspaces/<checkout>` opens
+Pi on an existing Codespace without applying these dotfiles remotely. See
+[setup, SSH trust, and disconnect instructions](docs/herdr-codespaces.md).
+
 ## Restart idle Pi peers in Herdr
 
 `pi-restart-all` previews idle/done Pi peers;
