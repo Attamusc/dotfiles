@@ -1,8 +1,8 @@
 {
   "repository": "Attamusc/herdr-spin-picker",
-  "revision": "1ddf4e9da19fbff2f984d6ddb7cdbc322d27edfa",
+  "revision": "ede2dd93cbad6cd9a729b382895fe4785328983e",
   "files": {
-    "main.js": "dd2ce7b297d5743e65f0ae37623fa693afdae19bbc177312b2cf23e2fdd71f52",
-    "mod.json": "1778c9f67a23b4106d1809b2bf8fd3d6a6177a753cfe8d580bbd5638d5f1bd7e"
+    "main.js": "375aa96b693b05fefd030751c63780f0a68b2ee9f86c65e8d7e8ce55fbd296a7",
+    "mod.json": "7a3927d59033178ca766d848ab6a1c649f2f4a01fe970a3a597202edbb147e5d"
   }
 }
