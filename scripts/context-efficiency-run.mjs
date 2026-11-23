@@ -23,6 +23,10 @@ const cwd = resolve(required("--cwd"));
 const promptFile = resolve(required("--prompt-file"));
 const artifactRoot = resolve(required("--artifact-dir"));
 const strategy = required("--strategy");
+const parentModelId = argv.includes("--parent-model")
+  ? required("--parent-model")
+  : "gpt-6-astra";
+assert(["gpt-6-astra", "gpt-6.2-astra"].includes(parentModelId), "unsupported --parent-model");
 const lifecycleCheck = argv.includes("--lifecycle-check");
 assert(["direct", "scout-first"].includes(strategy), "--strategy must be direct or scout-first");
 const timeoutMs = Number(option("--timeout-ms") ?? 1_200_000);
@@ -51,7 +55,7 @@ assert(/^auto-exit:\s*true\s*$/m.test(scoutDefinition), "global scout must auto-
 
 const settingsManager = SettingsManager.inMemory({
   defaultProvider: "openai-codex",
-  defaultModel: "gpt-6-astra",
+  defaultModel: parentModelId,
   defaultThinkingLevel: "high",
   retry: { enabled: false },
 });
@@ -60,8 +64,8 @@ const modelRuntime = await ModelRuntime.create({
   modelsPath: join(agentDir, "models.json"),
   allowModelNetwork: false,
 });
-const parentModel = modelRuntime.getModel("openai-codex", "gpt-6-astra");
-assert(parentModel, "openai-codex/gpt-6-astra is unavailable in the installed model registry");
+const parentModel = modelRuntime.getModel("openai-codex", parentModelId);
+assert(parentModel, `openai-codex/${parentModelId} is unavailable in the installed model registry`);
 
 const loader = new DefaultResourceLoader({
   cwd,
@@ -153,7 +157,7 @@ try {
     elapsedMs: Date.now() - startedMs,
     conditions: {
       parentProvider: "openai-codex",
-      parentModel: "gpt-6-astra",
+      parentModel: parentModelId,
       parentThinking: "high",
       parentTools: strategy === "scout-first" ? ["read", "bash", "subagent"] : ["read", "bash"],
       child: strategy === "scout-first"

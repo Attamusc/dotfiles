@@ -16,7 +16,7 @@ Reviewer facts and anchors stay operator-only. Anchors are preregistered places 
 
 ## Fixed strategy contracts
 
-The parent is `openai-codex/gpt-6-astra` at `high` thinking in a fresh persisted session.
+The parent is `openai-codex/gpt-6-astra` at `high` thinking in a fresh persisted session. To try `gpt-6.2-astra`, pass `--parent-model gpt-6.2-astra` and use a fresh artifact directory. The pinned SDK must resolve that exact ID. Keep these runs separate from the frozen revision-2 records; the revision-2 validator still expects `gpt-6-astra`.
 
 - **Direct:** parent tools are exactly `read` and `bash`; zero child sessions are permitted.
 - **Scout-first:** parent tools are exactly `read`, `bash`, and `subagent`; exactly one child is required. It must use agent `scout`, `openai-codex/gpt-5.6-luna`, `low` thinking, and exactly `read` and `bash`. After that child completes, the parent may use only `read` and `bash`.
