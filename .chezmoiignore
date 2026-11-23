@@ -15,6 +15,10 @@ tests/
 .config/pup
 {{ end }}
 
+{{ if ne .chezmoi.os "linux" }}
+.config/keyd/
+{{ end }}
+
 # Pi agent runtime artifacts — session-local, do not version
 .pi/agent/grill/
 .pi/agent/plans/
