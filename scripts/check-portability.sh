@@ -1244,7 +1244,7 @@ for document in (settings, mcp, opencode):
 PY
 
   mkdir -p "$pi_routing_public" "$pi_routing_private"
-  for agent in adversarial-reviewer planner researcher reviewer scout validator worker; do
+  for agent in adversarial-reviewer planner researcher reviewer scout validator worker evidence maker checker judge prose-checker; do
     render_source_template darwin arm64 '' '' \
       "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_public/$agent.md"
   done
@@ -1252,6 +1252,8 @@ PY
     dot_pi/agent/extensions/answer/index.ts.tmpl "$pi_routing_public/answer.ts"
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/settings.json.tmpl "$pi_routing_public/settings.json"
+  render_source_template darwin arm64 '' '' \
+    dot_pi/agent/workflows/atta-task.ts.tmpl "$pi_routing_public/atta-task.ts"
 
   mkdir -p "$(dirname "$private_providers")"
   cat >"$private_providers" <<'EOF'
@@ -1263,11 +1265,12 @@ EOF
   cat >"$private_settings" <<'EOF'
 {
   "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.2-sol",
   "packages": ["git:github.com/example/private-package@0123456789abcdef0123456789abcdef01234567"],
   "extensions": ["-extensions/github-copilot-dynamic/index.ts"]
 }
 EOF
-  for agent in adversarial-reviewer planner researcher reviewer scout validator worker; do
+  for agent in adversarial-reviewer planner researcher reviewer scout validator worker evidence maker checker judge prose-checker; do
     render_source_template darwin arm64 '' '' \
       "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_private/$agent.md"
   done
@@ -1275,6 +1278,8 @@ EOF
     dot_pi/agent/extensions/answer/index.ts.tmpl "$pi_routing_private/answer.ts"
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/settings.json.tmpl "$pi_routing_private/settings.json"
+  render_source_template darwin arm64 '' '' \
+    dot_pi/agent/workflows/atta-task.ts.tmpl "$pi_routing_private/atta-task.ts"
   cp -R "$pi_routing_private" "$pi_routing_planner_private"
   printf '%s\n' '{"model":"synthetic-planner"}' >"$PUBLIC_SOURCE/.data-private/pi/agent/planner.json"
   for agent in adversarial-reviewer planner researcher reviewer scout validator worker; do
@@ -1291,8 +1296,9 @@ import pathlib
 import re
 import sys
 
-def check(root, gpt_provider, claude_provider, expected_extensions, planner_model="gpt-6.2-sol"):
+def check(root, gpt_provider, claude_provider, sol_model, expected_extensions, planner_model=None):
     root = pathlib.Path(root)
+    planner_model = planner_model or sol_model
     expected_models = {
         "adversarial-reviewer.md": f"{claude_provider}/claude-opus-5.5",
         "planner.md": f"{gpt_provider}/{planner_model}",
@@ -1300,19 +1306,31 @@ def check(root, gpt_provider, claude_provider, expected_extensions, planner_mode
         "reviewer.md": f"{claude_provider}/claude-opus-5.5",
         "scout.md": f"{gpt_provider}/gpt-6-luna",
         "validator.md": f"{claude_provider}/claude-opus-5.5",
-        "worker.md": f"{gpt_provider}/gpt-6.2-sol",
+        "worker.md": f"{gpt_provider}/{sol_model}",
+        "evidence.md": f"{gpt_provider}/{sol_model}",
+        "maker.md": f"{gpt_provider}/{sol_model}",
+        "checker.md": f"{gpt_provider}/{sol_model}",
+        "judge.md": f"{claude_provider}/claude-opus-5.5",
+        "prose-checker.md": f"{claude_provider}/claude-opus-5.5",
     }
     for filename, expected in expected_models.items():
         source = (root / filename).read_text()
         actual = re.search(r"^model:\s*(\S+)$", source, re.MULTILINE).group(1)
         assert actual == expected, (filename, actual, expected)
 
+    task = (root / "atta-task.ts").read_text()
+    assert f'opus: "{claude_provider}/claude-opus-5.5"' in task
+    assert f'luna: "{gpt_provider}/gpt-6-luna"' in task
+
     answer = (root / "answer.ts").read_text()
     assert f'const PROVIDER_ID = "{gpt_provider}";' in answer
 
     settings = json.loads((root / "settings.json").read_text())
     assert settings["defaultProvider"] == gpt_provider
-    assert settings["defaultModel"] == "gpt-6.2-sol"
+    assert settings["defaultModel"] == sol_model
+    assert settings["compaction"]["modelOverrides"] == {
+        "github-copilot/gpt-6.2-sol": {"reserveTokens": 65536},
+    }
     assert settings["extensions"] == expected_extensions
     managed = "git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48"
     assert settings["packages"].count(managed) == 1
@@ -1324,18 +1342,21 @@ check(
     sys.argv[1],
     "github-copilot",
     "github-copilot",
+    "gpt-6.2-sol",
     [],
 )
 check(
     sys.argv[2],
     "openai-codex",
     "anthropic",
+    "gpt-6.2-sol",
     ["-extensions/github-copilot-dynamic/index.ts"],
 )
 check(
     sys.argv[3],
     "openai-codex",
     "anthropic",
+    "gpt-6.2-sol",
     ["-extensions/github-copilot-dynamic/index.ts"],
     planner_model="synthetic-planner",
 )

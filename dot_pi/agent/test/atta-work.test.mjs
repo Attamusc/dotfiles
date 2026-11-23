@@ -1,8 +1,8 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve, join } from "node:path";
-import { mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -13,17 +13,60 @@ const root = resolve(import.meta.dirname, "../../..");
 const agentDir = join(root, "dot_pi/agent");
 const roles = ["evidence", "maker", "checker", "judge", "prose-checker"];
 const entries = ["atta-task", "atta-investigate", "atta-push"];
-const read = path => readFileSync(join(agentDir, path), "utf8");
+const sourcePath = path => join(agentDir, existsSync(join(agentDir, path)) ? path : `${path}.tmpl`);
+const read = path => readFileSync(sourcePath(path), "utf8");
+const fixtureRoots = [];
+after(async () => { await Promise.all(fixtureRoots.map(path => rm(path, { recursive: true, force: true }))); });
 
-test("Atta roles preserve models, tools and native child boundaries", () => {
+async function routingProfile(providers) {
+  const source = await mkdtemp(join(tmpdir(), "atta-routing-"));
+  fixtureRoots.push(source);
+  await mkdir(join(source, ".data/pi/agent"), { recursive: true });
+  await mkdir(join(source, ".chezmoitemplates"));
+  await mkdir(join(source, "home"));
+  await writeFile(join(source, "config.toml"), "");
+  await copyFile(join(root, ".data/pi/agent/model-providers.json"), join(source, ".data/pi/agent/model-providers.json"));
+  for (const template of ["pi-model-provider", "pi-sol-model"]) {
+    await copyFile(join(root, ".chezmoitemplates", template), join(source, ".chezmoitemplates", template));
+  }
+  if (providers) {
+    await mkdir(join(source, ".data-private/pi/agent"), { recursive: true });
+    await writeFile(join(source, ".data-private/pi/agent/model-providers.json"), JSON.stringify(providers));
+  }
+  const render = path => execFileSync("chezmoi", ["--config", join(source, "config.toml"), "--source", source, "--destination", join(source, "home"), "--cache", join(source, "cache"), "--no-tty", "--refresh-externals=never", "execute-template"], { input: read(path), encoding: "utf8" });
+  const workflows = join(source, "rendered-workflows");
+  await mkdir(workflows);
+  for (const file of readdirSync(join(agentDir, "workflows")).filter(name => /\.ts(?:\.tmpl)?$/.test(name))) {
+    const name = file.replace(/\.tmpl$/, "");
+    await writeFile(join(workflows, name), render(`workflows/${name}`));
+  }
+  return { workflows, render, task: await import(pathToFileURL(join(workflows, "atta-task.ts"))) };
+}
+const publicProfile = await routingProfile();
+const privateProfile = await routingProfile({ gpt: "openai-codex", claude: "anthropic" });
+
+test("Atta roles preserve machine-configured providers, tools and native child boundaries", () => {
   for (const role of roles) {
-    const text = read(`agents/${role}.md`);
+    const text = publicProfile.render(`agents/${role}.md`);
     assert.match(text, new RegExp(`^name: ${role}$`, "m"));
     assert.match(text, /thinking: high\n/);
     assert.match(text, /spawning: false\nauto-exit: true\nsystem-prompt: append/);
     assert.match(text, new RegExp(`model: github-copilot/${["judge", "prose-checker"].includes(role) ? "claude-opus-5\\.5" : "gpt-6\\.2-sol"}`));
     if (["judge", "prose-checker"].includes(role)) assert.match(text, /^tools: read$/m);
     else assert.match(text, /^tools: read, bash, (?:edit, write, )?codemode, mcp__\*$/m);
+  }
+});
+
+test("Atta routing inherits agent models rather than forcing a provider", () => {
+  const skill = read("skills/atta-work/SKILL.md");
+  assert.doesNotMatch(skill, /github-copilot\//);
+  assert.doesNotMatch(skill, /Override models explicitly/);
+  assert.match(skill, /machine-configured agent definitions/);
+  assert.match(skill, /omit.*model.*override/i);
+  assert.doesNotMatch(skill.split("```typescript")[1].split("```")[0], /\bmodel\s*:/);
+  for (const role of roles) {
+    const text = privateProfile.render(`agents/${role}.md`);
+    assert.match(text, new RegExp(`^model: ${["judge", "prose-checker"].includes(role) ? "anthropic/claude-opus-5\\.5" : "openai-codex/gpt-6\\.2-sol"}$`, "m"));
   }
 });
 
@@ -46,7 +89,7 @@ test("native saved discovery (not live execution)", { skip: !process.env.PI_WORK
   const require = createRequire(join(candidate, "package.json"));
   const { createJiti } = await import(pathToFileURL(require.resolve("jiti")));
   const { discoverSavedWorkflows } = await createJiti(import.meta.url).import(join(candidate, "src/saved.ts"));
-  const found = discoverSavedWorkflows(root, { projectTrusted: false, userDir: join(agentDir, "workflows") });
+  const found = discoverSavedWorkflows(root, { projectTrusted: false, userDir: publicProfile.workflows });
   assert.equal(found.length, 11);
   for (const name of entries) assert.ok(found.some(entry => entry.name === name));
   assert.ok(!found.some(entry => /^pstack-(task|investigate|push)$/.test(entry.name)));
@@ -59,12 +102,12 @@ test("native skill discovery (not model routing acceptance)", { skip: !process.e
 });
 test("Atta promotes one skill, five roles and three saved entries", () => {
   for (const path of ["skills/atta-work/SKILL.md", ...["evidence", "maker", "checker", "judge", "prose-checker"].map(name => `agents/${name}.md`), ...["atta-task", "atta-investigate", "atta-push"].map(name => `workflows/${name}.ts`)]) {
-    assert.ok(existsSync(join(agentDir, path)), `${path} must be promoted`);
+    assert.ok(existsSync(sourcePath(path)), `${path} must be promoted`);
   }
 });
 
 // These fixtures exercise routing/protocols, not live permissions or model acceptance.
-const { default: task, parseArgs } = await import('../workflows/atta-task.ts');
+const { default: task, parseArgs } = publicProfile.task;
 const { default: investigate } = await import('../workflows/atta-investigate.ts');
 const { default: push } = await import('../workflows/atta-push.ts');
 const result = (code = 'completed', extra = {}) => ({ ok: true, output: 'Concrete proof: file.ts:10; node --test: exit 0. Finding: selected behavior fails.', taskOutcomeObservation: { kind: 'reported', value: { protocol: 'agent-task-outcome', version: 1, status: ({completed:'succeeded','needs-fix':'failed',blocked:'blocked',incomplete:'incomplete'})[code], code, summary:'bounded evidence' } }, ...extra });
@@ -82,13 +125,13 @@ for (const intent of ['investigate','recurring','poc','implement']) test(`mock: 
   assert.equal(report.done,true); assert.equal(report.noMerge,true); assert.equal(report.noPush,true);
   assert.equal(wf.calls.filter(s=>s.agent==='maker').length,intent==='investigate'?0:1);
   assert.equal(wf.calls.some(s=>s.label.startsWith('alternative')),false);
-  for (const s of wf.calls) { assert.equal(s.cwd,wf.cwd); assert.equal(s.isolate,false); assert.equal(s.taskOutcome,'observe'); assert.equal(s.timeoutMs,480000); assert.match(s.model,/^github-copilot\//); assert.equal(s.thinking,'high'); }
+  for (const s of wf.calls) { assert.equal(s.cwd,wf.cwd); assert.equal(s.isolate,false); assert.equal(s.taskOutcome,'observe'); assert.equal(s.timeoutMs,480000); assert.equal(Object.hasOwn(s,'model'),false,'ordinary phases must inherit the agent model'); assert.equal(s.thinking,'high'); }
 });
 test('mock: investigate and recurring prompts prioritize decision evidence and honest closure', async()=> {
   for (const intent of ['investigate','recurring']) {
     const wf=fixture(args(intent)); assert.equal((await task(wf)).done,true);
     const producer=wf.calls.find(s=>s.agent===(intent==='investigate'?'evidence':'maker'));
-    assert.equal(producer.model, "github-copilot/gpt-6.2-sol");
+    assert.equal(Object.hasOwn(producer, "model"), false, "decision-evidence phases inherit the producer's model");
     for (const pattern of [/existing report.*missing acceptance/i, /next distinguishing query/i, /reuse valid saved evidence/i, /compatible populations/i, /diagnostic.*causal share/i, /already-scored.*unscored.*missed customer impact/i, /no exhaustive packet/i, /requested acceptance.*unresolved required reads.*incomplete/i]) assert.match(producer.task,pattern);
     assert.match(producer.task,/suggested next checks for a human do not make an investigation incomplete/i);
     assert.ok(producer.task.includes('report/gap list (maker only) or returned evidence handoff'));
@@ -105,12 +148,20 @@ test('mock: investigate and recurring prompts prioritize decision evidence and h
 for (const intent of ['poc','implement']) test(`mock: ${intent} open uses two alternatives then judge then maker`, async()=> {
   const wf=fixture(args(intent,'open')); assert.equal((await task(wf)).done,true);
   assert.deepEqual(wf.calls.slice(0,4).map(s=>s.label),['alternative-opus','alternative-luna','choose-direction','make']);
-  assert.match(wf.calls[0].model,/opus/); assert.match(wf.calls[1].model,/luna/);
+  assert.equal(wf.calls[0].model,'github-copilot/claude-opus-5.5'); assert.equal(wf.calls[1].model,'github-copilot/gpt-6-luna');
+  assert.ok(wf.calls.slice(2).every(s=>!Object.hasOwn(s,'model')));
+});
+test('mock: alternative model overrides use machine-configured providers', async()=> {
+  const wf=fixture(args('poc','open'));
+  assert.equal((await privateProfile.task.default(wf)).done,true);
+  assert.equal(wf.calls[0].model,'anthropic/claude-opus-5.5');
+  assert.equal(wf.calls[1].model,'openai-codex/gpt-6-luna');
+  assert.ok(wf.calls.slice(2).every(s=>!Object.hasOwn(s,'model')));
 });
 test('mock: automatic wrapper cannot route effectful JSON and has only read',async()=> {
   const wf=fixture(args('implement','open')); assert.equal((await investigate(wf)).done,true);
   assert.equal(wf.calls.length,1); assert.deepEqual(wf.calls[0].tools,['read']); assert.equal(wf.calls[0].agent,'evidence');
-  assert.equal(wf.calls[0].model, "github-copilot/gpt-6.2-sol");
+  assert.equal(Object.hasOwn(wf.calls[0],'model'),false);
 });
 for(const [name,r] of [['execution',result('completed',{ok:false,stopReason:'timeout'})],['missing',result('completed',{taskOutcomeObservation:{kind:'unknown'}})],['status mismatch',result('completed',{taskOutcomeObservation:{kind:'reported',value:{protocol:'agent-task-outcome',version:1,status:'blocked',code:'completed',summary:'x'}}})],['blocked',result('blocked')]]) test(`mock: ${name} preserves partial proof without later phases`,async()=> {
   const wf=fixture(args('implement'),()=>r);const report=await task(wf);
@@ -146,6 +197,9 @@ test('mock: push has explicit boundary and no recursive workflow/auto merge; inv
   const upstream=readFileSync(new URL('../workflows/iterate-pr.ts',import.meta.url),'utf8');
   assert.match(upstream,/approval.trim\(\) !== "APPROVE"/);assert.match(upstream,/status === "PENDING"\) return wf.report\(\{ done: false/);
   assert.doesNotMatch(upstream, /wf\.(?:parallel|map)\s*\(/, "new dispatch paths require updating the push composition");
+  const [spawn] = upstream.match(/wf\.spawn\(\{[\s\S]*?^    \}\);/m) ?? [];
+  assert.ok(spawn, "changes to iterate-pr dispatch require updating the push composition");
+  assert.doesNotMatch(spawn, /\bmodel\s*:/, "iterate-pr spawns must inherit the maker's model through the push wrapper");
 });
 
 for (const answer of ["DENY", "APPROVE"]) test(`mock: valid PR ${answer} preserves approval and Atta spawn/report overrides`, async () => {
@@ -175,7 +229,7 @@ for (const answer of ["DENY", "APPROVE"]) test(`mock: valid PR ${answer} preserv
     if (approved) {
       const spec = wf.calls[0];
       assert.equal(spec.agent, "maker");
-      assert.equal(spec.model, "github-copilot/gpt-6.2-sol");
+      assert.equal(Object.hasOwn(spec, "model"), false, "push must inherit the maker's configured model");
       assert.equal(spec.thinking, "high");
       assert.deepEqual(spec.tools, ["read", "bash", "edit", "write", "codemode"]);
       assert.match(spec.task, /Never merge or auto-merge/);

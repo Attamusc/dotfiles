@@ -15,6 +15,13 @@ The five phase roles are `evidence`, `maker`, `checker`, `judge` and `prose-chec
 The existing specialist skills, packages, MCP configuration and private settings
 are preserved. Atta is a locally authored workflow, not an upstream plugin.
 
+Visible launches and ordinary saved phases inherit the selected agent's configured
+model/provider. All five phase agents use the existing `gpt`/`claude` provider
+mapping, including machine-local overrides. The saved Opus/Luna alternative
+comparison renders its two model selections through that same mapping; no lane
+forces Copilot or changes providers when authentication is missing. Provider
+configuration selects a route, not proof of credentials or model access.
+
 Saved recipes are a separate optional headless lane, not a bridge to visible
 children. `atta-task` accepts structured intent/acceptance; raw task text means
 investigation. Recurring work needs an accepted reference and named domain skill.
@@ -128,8 +135,8 @@ node scripts/check-pi-workflows-package.mjs \
   --candidate "$TEST_ROOT" --revision "$PIN"
 ```
 
-Pi 1.3.0 is pinned through mise's npm backend on both macOS and Fedora;
-Homebrew owns Herdr on macOS, not Pi. Built-in MCP reads the merged
+The shared mise configuration pins Pi through its npm backend on macOS and
+Fedora. Homebrew owns Herdr on macOS, not Pi. Built-in MCP reads the merged
 `mcpServers` configuration without the adapter package. The setup hook is
 content-addressed to public and private settings. If its execution is
 separately approved on a host, it reconciles configured Git pins

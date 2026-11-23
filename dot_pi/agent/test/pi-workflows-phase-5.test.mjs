@@ -17,7 +17,7 @@ const readOnly = ["deep-review", "investigate", "jungle-book", "mine-workflows",
 if (candidate) requireExactCandidate(candidate, revision);
 const managedPackage = `git:github.com/Attamusc/pi-workflows@${revision}`;
 
-async function source(name) { return readFile(join(workflowsDir, `${name}.ts`), "utf8"); }
+async function source(name) { return readFile(join(workflowsDir, `${name}.ts${name === "atta-task" ? ".tmpl" : ""}`), "utf8"); }
 function metadata(text, directive) { return text.match(new RegExp(`^// @${directive}: (.+)$`, "m"))?.[1]; }
 
 function result(output = "ok", ok = true) {
