@@ -45,14 +45,15 @@ export MISE_CONFIG_DIR="$HOME/.config/mise"
 export MISE_UPGRADE_AUTO_PRUNE=false
 config="$HOME/.config/mise/config.toml"
 [[ -x "$mise_bin" && -f "$config" ]] || {
-  echo "mise must install Pi before package reconciliation." >&2
+  echo "mise and its configuration are required before Pi package reconciliation." >&2
   exit 1
 }
-pi_bin=$("$mise_bin" which pi)
+pi_bin="$HOME/.local/bin/pi"
 [[ -x "$pi_bin" ]] || {
-  echo "Pi executable is missing." >&2
+  echo "Standalone Pi is missing at $pi_bin; see README.md for setup." >&2
   exit 1
 }
+export PATH="$HOME/.local/bin:$PATH"
 {{ if eq .chezmoi.os "darwin" -}}
 [[ -x "$herdr_bin" ]] || {
   echo "Herdr executable is missing." >&2
@@ -81,9 +82,9 @@ PY
   exit 1
 }
 
-"$mise_bin" exec -- pi --version
+"$mise_bin" exec -- "$pi_bin" --version
 while IFS= read -r package; do
-  GIT_TERMINAL_PROMPT=0 "$mise_bin" exec -- pi update --extension "$package" </dev/null
+  GIT_TERMINAL_PROMPT=0 "$mise_bin" exec -- "$pi_bin" update --extension "$package" </dev/null
 done <<< "$pinned_git_packages"
 {{ if eq .chezmoi.os "darwin" -}}
 "$mise_bin" exec -- "$herdr_bin" integration install pi

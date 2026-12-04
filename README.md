@@ -41,6 +41,11 @@ rather than embedding or prompting for a token.
 
 ## Bootstrap
 
+On macOS, install the standalone Pi archive for your architecture from the
+[official releases](https://github.com/earendil-works/pi/releases). Verify it
+against the release’s `SHA256SUMS`, keep the extracted directory intact, and
+link its `pi` executable at `~/.local/bin/pi` before running bootstrap.
+
 Clone the repository, enter it, and run:
 
 ```sh
@@ -55,7 +60,7 @@ lifecycle:
 3. Configure Fedora's login shell and install TPM.
 4. Apply managed files.
 5. Install the mise-managed language toolchain and Spin.
-6. Activate Bob's stable Neovim.
+6. Activate Bob's stable Neovim and install the pinned standalone Pi release on Fedora.
 7. Reconcile pinned Pi packages and install Herdr's managed Pi integration.
 
 Package-manager, download, checksum, and command-verification failures stop the
@@ -96,18 +101,20 @@ paths after an upgrade.
 | Go, Node, and Rust | mise | mise |
 | Spin | mise Go backend | mise Go backend |
 | Fedora package gaps | — | mise/Aqua |
-| Pi | mise npm backend | mise npm backend |
+| Pi | Standalone release at `~/.local/bin/pi` | Checksum-pinned standalone release at the same path |
 | OpenCode V2 | Homebrew `anomalyco/tap/opencode-v2` | mise npm `@opencode/cli@2.0.28` |
 | Copilot CLI | Homebrew cask | mise npm backend |
 | Datadog Pup CLI and product skills | Homebrew + `~/.agents/skills/` | — |
 | Neovim | Bob stable | Bob stable |
 | Neovim parser toolchain | Xcode compiler + Homebrew tree-sitter CLI | DNF GCC + tree-sitter CLI |
 
-Pi's exact version is pinned in `dot_config/mise/config.toml.tmpl` for both
-platforms. To upgrade Pi, change that pin, preview and apply the managed mise
-config, then run `mise install npm:@earendil-works/pi-coding-agent`. Use mise for
-Pi itself, not `pi update` or a separate global npm install. Pi extension package
-pins are separate and reconcile only through the per-package setup hook.
+On macOS, upgrade Pi by verifying and extracting the new standalone release
+and pointing `~/.local/bin/pi` to its executable. On Fedora, the
+[Pi install hook](.chezmoiscripts/run_onchange_after_25-install-fedora-pi.sh.tmpl)
+pins the official Linux x64 archive and SHA-256. Update both in the hook and
+reapply to upgrade; prior version directories are retained. The hook refuses
+to replace an unrelated `~/.local/bin/pi`. Pi extension package pins are
+separate and reconcile through the per-package setup hook.
 
 The shared mise configuration sets `upgrade.auto_prune = false` to disable
 removal scheduling by `mise upgrade`. Machine-local settings or environment

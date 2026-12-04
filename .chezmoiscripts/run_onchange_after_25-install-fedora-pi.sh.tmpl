@@ -1,0 +1,56 @@
+#!/bin/bash
+set -euo pipefail
+
+{{ if and (eq .chezmoi.os "linux") (eq .chezmoi.arch "amd64") (eq .chezmoi.osRelease.id "fedora") (eq .chezmoi.osRelease.versionID "44") -}}
+version=1.8.0
+asset=pi-linux-x64.tar.gz
+sha256=acb943e33e71fe6f4db786f869724d3f43fa20dccac5d6b6b7e0d7461831a2f0
+root="$HOME/.local/share/pi-native"
+dest="$root/$version"
+bin="$HOME/.local/bin/pi"
+
+check_link() {
+  if [[ -e "$bin" || -L "$bin" ]]; then
+    local target
+    [[ -L "$bin" ]] && target=$(readlink "$bin") && [[ "$target" == "$root/"* ]] &&
+      [[ ${target#"$root/"} =~ ^[0-9]+\.[0-9]+\.[0-9]+/pi$ ]] || {
+      echo "Refusing to replace existing Pi executable: $bin" >&2
+      exit 1
+    }
+  fi
+}
+
+check_link
+mkdir -p "$root" "${bin%/*}"
+if [[ -e "$dest" || -L "$dest" ]]; then
+  if [[ -L "$dest" || ! -x "$dest/pi" || ! -f "$dest/.release-sha256" ]] ||
+    [[ $(<"$dest/.release-sha256") != "$sha256" ]]; then
+    echo "Refusing to replace an unverified Pi install: $dest" >&2
+    exit 1
+  fi
+else
+  stage=$(mktemp -d "$root/.stage.XXXXXX")
+  trap 'rm -rf -- "$stage"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  curl -fsSL --retry 2 -o "$stage/$asset" \
+    "https://github.com/earendil-works/pi/releases/download/v$version/$asset"
+  (cd "$stage"; printf '%s  %s\n' "$sha256" "$asset" | sha256sum -c -)
+  mkdir "$stage/$version"
+  tar -xzf "$stage/$asset" --strip-components=1 -C "$stage/$version"
+  if [[ $(PI_CODING_AGENT_DIR="$stage/profile" "$stage/$version/pi" --version) != "$version" ]]; then
+    echo "Standalone Pi did not report the expected version: $version" >&2
+    exit 1
+  fi
+  printf '%s\n' "$sha256" >"$stage/$version/.release-sha256"
+  mv -n -- "$stage/$version" "$root/"
+  [[ ! -e "$stage/$version" ]] || {
+    echo "Pi install directory appeared while staging: $dest" >&2
+    exit 1
+  }
+fi
+
+check_link
+ln -sfn -- "$dest/pi" "$bin"
+printf '[25 - Fedora Pi] Standalone Pi %s at %s\n' "$version" "$bin"
+{{ end -}}

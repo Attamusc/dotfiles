@@ -47,15 +47,16 @@ classification are fixed in schema v1.
 This is a focused baseline, not an exhaustive package audit. Native package
 names are not executable names: `packages/Brewfile` and `packages/fedora.txt`
 remain install authorities, not a generated command inventory.
-`dot_config/mise/config.toml.tmpl` owns runtime/Pi pins (currently Pi 1.3.0).
+`dot_config/mise/config.toml.tmpl` owns language runtime pins. Pi is installed
+separately at `~/.local/bin/pi` on both platforms.
 `.data/pi/agent/settings.json` owns public package declarations;
 `dot_config/pi-lsp/runtimes.json` owns optional native artifact pins.
 These are source references, **not runtime input files** in v1. No installed
 version/pin-match claim is possible within this allowlist.
 
 `docs/pi-workflows.md` separates source pin, reconciliation and fresh-process
-activation; its Pi 1.1.0 prose is stale relative to the mise template. Use the
-template as pin authority; correcting that other document is outside this task.
+activation. See the README for standalone Pi installation and the Fedora
+release pin.
 ADR-0006/0007 require Herdr alone and its managed integration, not a generated
 file or executable-presence heuristic. ADR-0008's initial TS-only slice is
 historical; current README describes Rust/Ruby, still optional.

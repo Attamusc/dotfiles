@@ -752,7 +752,6 @@ shared = {
     },
     "node": "25.8.1",
     "rust": "1.97",
-    "npm:@earendil-works/pi-coding-agent": "1.3.0",
 }
 assert darwin == shared
 assert fedora == {
@@ -799,8 +798,8 @@ PY
   ! grep -Fq 'https://mise.run' "$darwin_hook" || fail "macOS hook bypasses Homebrew mise ownership"
   grep -Fq 'mise_prefix=$("$brew" --prefix mise)' "$darwin_hook" || \
     fail "macOS hook does not resolve mise through Homebrew ownership"
-  grep -Fq 'commands=(node npm npx pi go rustc cargo spin)' "$darwin_hook" || \
-    fail "macOS mise command baseline is incomplete"
+  grep -Fq 'commands=(node npm npx go rustc cargo spin)' "$darwin_hook" || \
+    fail "macOS mise command baseline is incorrect"
   ! grep -Fq 'commands+=' "$darwin_hook" || fail "macOS mise config claims Fedora tool ownership"
   grep -Fq 'commands+=(sheldon starship herdr jj ghq tv lazygit jjui bob opencode copilot)' "$fedora_hook" || \
     fail "Fedora mise command baseline is incomplete"
@@ -820,6 +819,7 @@ check_bob_contract() {
   local hook=.chezmoiscripts/run_onchange_after_20-setup-neovim.sh.tmpl
   local mise_hook=run_onchange_after_10-install-mise-tools.sh.tmpl
   local bob_hook=${hook##*/}
+  local native_pi_hook=run_onchange_after_25-install-fedora-pi.sh.tmpl
   local pi_hook=run_onchange_after_30-setup-pi.sh.tmpl
   local old_hook="$PUBLIC_SOURCE/.chezmoiscripts/run_once_after_20-setup-neovim.sh.tmpl"
   local shell_config="$PUBLIC_SOURCE/dot_config/private_zsh/config/zz-bob.zsh"
@@ -833,6 +833,7 @@ check_bob_contract() {
 
   [[ -f "$PUBLIC_SOURCE/$hook" ]] || fail "missing Bob-managed Neovim hook"
   [[ -f "$PUBLIC_SOURCE/.chezmoiscripts/$mise_hook" ]] || fail "missing mise toolchain hook"
+  [[ -f "$PUBLIC_SOURCE/.chezmoiscripts/$native_pi_hook" ]] || fail "missing Fedora Pi install hook"
   [[ -f "$PUBLIC_SOURCE/.chezmoiscripts/$pi_hook" ]] || fail "missing Pi setup hook"
   [[ ! -e "$old_hook" ]] || fail "legacy Neovim installation hook remains"
   [[ -f "$shell_config" && -f "$bob_config" ]] || fail "missing Bob configuration"
@@ -843,7 +844,8 @@ import tomllib
 assert tomllib.loads(pathlib.Path(sys.argv[1]).read_text()) == {"add_neovim_binary_to_path": False}
 PY
   [[ "${mise_hook#*_after_}" < "${bob_hook#*_after_}" \
-    && "${bob_hook#*_after_}" < "${pi_hook#*_after_}" ]] || \
+    && "${bob_hook#*_after_}" < "${native_pi_hook#*_after_}" \
+    && "${native_pi_hook#*_after_}" < "${pi_hook#*_after_}" ]] || \
     fail "mise, Bob, and Pi after-hooks are ordered incorrectly"
 
   render_source_template darwin arm64 '' '' "$hook" "$darwin_hook"
@@ -1119,7 +1121,7 @@ check_agent_contract() {
   local mise_home="$WORK/pi-fedora-home"
   local mise_stub="$mise_home/.local/bin/mise"
   local gh_stub="$mise_home/.local/bin/gh"
-  local fake_pi="$mise_home/.local/share/mise/pi"
+  local fake_pi="$mise_home/.local/bin/pi"
   local mise_stub_log="$WORK/mise-stub.log"
   local mise_stub_expected="$WORK/mise-stub.expected"
   local gh_stub_log="$WORK/gh-stub.log"
@@ -1461,32 +1463,27 @@ PY
     fail "Pi hook is not content-addressed to public settings"
   grep -Fq '# Private Pi settings SHA-256:' "$PUBLIC_SOURCE/$hook" || \
     fail "Pi hook is not content-addressed to private settings"
-  grep -Fq '"$mise_bin" exec -- pi update --extension "$package"' "$darwin_hook" || \
-    fail "macOS Pi hook does not reconcile pinned packages through mise"
   grep -Fq '"$mise_bin" exec -- "$herdr_bin" integration install pi' "$darwin_hook" || \
-    fail "macOS Herdr integration does not see the mise-managed Pi environment"
+    fail "macOS Pi hook does not install Herdr-managed Pi integration"
   grep -Fq 'mise_prefix=$("$brew" --prefix mise)' "$darwin_hook" || \
-    fail "macOS Pi mise ownership is not Homebrew-derived"
-  grep -Fq '"$mise_bin" which pi' "$fedora_hook" || fail "Fedora Pi ownership is not mise-derived"
-  grep -Fq '"$mise_bin" exec -- pi --version' "$fedora_hook" || \
-    fail "Fedora Pi version check does not run inside mise"
-  grep -Fq '"$mise_bin" exec -- pi --version' "$darwin_hook" || \
-    fail "macOS Pi version check does not run inside mise"
-  ! grep -Fq 'pi_bin="$brew_prefix/bin/pi"' "$darwin_hook" || \
-    fail "macOS Pi hook still selects Homebrew Pi"
-  grep -Fq '"$mise_bin" exec -- pi update --extension "$package"' "$fedora_hook" || \
-    fail "Fedora Pi reconciliation does not run inside mise"
+    fail "macOS mise ownership is not Homebrew-derived"
   grep -Fq '"$mise_bin" exec -- herdr integration install pi' "$fedora_hook" || \
     fail "Fedora Pi hook does not install Herdr-managed Pi integration"
   grep -Fq 'gh auth status --hostname github.com' "$fedora_hook" || \
     fail "Pi hook does not require authenticated private-package access"
   grep -Fq 'GIT_CONFIG_GLOBAL="$local_git_config" gh auth setup-git' "$fedora_hook" || \
     fail "Pi hook does not configure GitHub credentials in the local Git seam"
-  grep -Fq 'GIT_TERMINAL_PROMPT=0 "$mise_bin" exec -- pi update' "$fedora_hook" || \
-    fail "Fedora Pi reconciliation can prompt for a GitHub password"
-  grep -Fq 'GIT_TERMINAL_PROMPT=0 "$mise_bin" exec -- pi update' "$darwin_hook" || \
-    fail "macOS Pi reconciliation can prompt for a GitHub password"
   for rendered_hook in "$darwin_hook" "$fedora_hook"; do
+    grep -Fq 'pi_bin="$HOME/.local/bin/pi"' "$rendered_hook" || \
+      fail "Pi hook does not select standalone Pi"
+    ! grep -Fq '"$mise_bin" which pi' "$rendered_hook" || \
+      fail "Pi hook still asks mise to resolve Pi"
+    grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$rendered_hook" || \
+      fail "Herdr integration cannot find standalone Pi on PATH"
+    grep -Fq '"$mise_bin" exec -- "$pi_bin" --version' "$rendered_hook" || \
+      fail "Pi version check does not use the selected binary"
+    grep -Fq 'GIT_TERMINAL_PROMPT=0 "$mise_bin" exec -- "$pi_bin" update --extension "$package"' "$rendered_hook" || \
+      fail "Pi reconciliation does not use the selected binary noninteractively"
     update_line=$(grep -n 'update --extension "$package"' "$rendered_hook" | cut -d: -f1)
     herdr_line=$(grep -n 'integration install pi' "$rendered_hook" | cut -d: -f1)
     [[ -n "$update_line" && -n "$herdr_line" && "$update_line" -lt "$herdr_line" ]] || \
@@ -1514,13 +1511,10 @@ EOF
 [ "${MISE_UPGRADE_AUTO_PRUNE:-}" = false ] || exit 98
 [ "$PWD" = "$HOME" ] || exit 95
 printf '%s\n' "$*" >>"$MISE_STUB_LOG"
-if [ "${1:-}" = which ] && [ "${2:-}" = pi ]; then
-  printf '%s\n' "$HOME/.local/share/mise/pi"
-  exit 0
-fi
 if [ "${1:-}" = exec ]; then
   [ "$PWD" = "$HOME" ] || exit 95
-  if [ "${3:-}" = pi ] && [ "${4:-}" = update ]; then
+  [ "$(command -v pi)" = "$HOME/.local/bin/pi" ] || exit 99
+  if [ "${3:-}" = "$HOME/.local/bin/pi" ] && [ "${4:-}" = update ]; then
     [ -z "$(cat)" ] || exit 96
   fi
   exit 0
@@ -1549,11 +1543,10 @@ EOF
     GH_STUB_LOG="$gh_stub_log" \
     PATH="$mise_home/.local/bin:/usr/bin:/bin" \
     bash "$fedora_hook" >/dev/null
-  cat >"$mise_stub_expected" <<'EOF'
-which pi
-exec -- pi --version
-exec -- pi update --extension git:github.com/example/pinned@0123456789abcdef0123456789abcdef01234567
-exec -- pi update --extension git:github.com/example/second@abcdef0123456789abcdef0123456789abcdef01
+  cat >"$mise_stub_expected" <<EOF
+exec -- $fake_pi --version
+exec -- $fake_pi update --extension git:github.com/example/pinned@0123456789abcdef0123456789abcdef01234567
+exec -- $fake_pi update --extension git:github.com/example/second@abcdef0123456789abcdef0123456789abcdef01
 exec -- herdr integration install pi
 EOF
   diff -u "$mise_stub_expected" "$mise_stub_log" >/dev/null || \
@@ -1985,6 +1978,18 @@ render_platform() {
   check_git_config "$rendered" "$platform"
 }
 
+check_fedora_pi_install_contract() {
+  local hook=.chezmoiscripts/run_onchange_after_25-install-fedora-pi.sh.tmpl
+  local darwin="$WORK/native-pi-darwin.sh"
+  local fedora="$WORK/native-pi-fedora.sh"
+  render_source_template darwin arm64 '' '' "$hook" "$darwin"
+  render_source_template linux amd64 fedora 44 "$hook" "$fedora"
+  bash -n "$darwin"
+  bash -n "$fedora"
+  python3 "$PUBLIC_SOURCE/tests/portability/test-fedora-pi-install.py" "$fedora" "$darwin"
+  printf 'ok: standalone Fedora Pi installer contract\n'
+}
+
 check_workstation_readiness_contract() {
   mkdir -p "$WORK/readiness-home" "$WORK/readiness-tmp"
   (
@@ -2017,6 +2022,7 @@ XDG_DATA_HOME="$WORK/data" \
 check_bootstrap_contract
 check_mise_contract
 check_bob_contract
+check_fedora_pi_install_contract
 check_neovim_contract
 check_shell_contract
 check_agent_contract

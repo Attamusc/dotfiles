@@ -128,8 +128,8 @@ node scripts/check-pi-workflows-package.mjs \
   --candidate "$TEST_ROOT" --revision "$PIN"
 ```
 
-Pi 1.3.0 is pinned through mise's npm backend on both macOS and Fedora;
-Homebrew owns Herdr on macOS, not Pi. Built-in MCP reads the merged
+Pi is a standalone release at `~/.local/bin/pi` on macOS and Fedora. The
+Fedora bootstrap verifies the pinned archive before installation. Built-in MCP reads the merged
 `mcpServers` configuration without the adapter package. The setup hook is
 content-addressed to public and private settings. If its execution is
 separately approved on a host, it reconciles configured Git pins
