@@ -78,7 +78,7 @@ label = 'Apps'
                 actionIdentifier = 'tuna.common-actions/open'
                 behavior = 'run'
                 presentation = 'automatic'
-                subjectIdentifiers = [ 'path:/Applications/Ghostty.app' ]
+                subjectIdentifiers = [ 'tuna.applications//Applications/Rex Beta.app' ]
                 type = 'savedCommand'
 
 [[comboMode.bindings]]
@@ -212,7 +212,7 @@ label = 'Terminal'
         actionIdentifier = 'tuna.common-actions/open'
         behavior = 'run'
         presentation = 'automatic'
-        subjectIdentifiers = [ 'path:/Applications/Ghostty.app' ]
+        subjectIdentifiers = [ 'tuna.applications//Applications/Rex Beta.app' ]
         type = 'savedCommand'
 
 [[comboMode.bindings]]
