@@ -1,0 +1,21 @@
+# Terminal palette from the Herdr Hyrule Dawn theme.
+background = #f9f6fc
+foreground = #29213d
+cursor-color = #912e44
+selection-background = #e8def4
+palette = 0=#403250
+palette = 1=#9c3248
+palette = 2=#22563d
+palette = 3=#69460f
+palette = 4=#324c91
+palette = 5=#653882
+palette = 6=#15535f
+palette = 7=#594968
+palette = 8=#554565
+palette = 9=#ad3b4d
+palette = 10=#2a6749
+palette = 11=#80571b
+palette = 12=#3b5ba7
+palette = 13=#784c98
+palette = 14=#19646d
+palette = 15=#684d7d

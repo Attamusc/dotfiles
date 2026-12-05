@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Observe direct native Pi launches in a local Rex server (macOS)."""
+
+import argparse
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import time
+from urllib.parse import quote
+
+TERMINAL = "com.superlogical.terminal"
+UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+
+
+def ident(value, prefix=""):
+    return isinstance(value, str) and re.fullmatch(prefix + UUID, value) is not None
+
+
+def positive(value):
+    return type(value) is int and value > 0
+
+
+def process_started(pid):
+    try:
+        started = subprocess.check_output(
+            ["/bin/ps", "-p", str(pid), "-o", "lstart="], env={"LC_ALL": "C", "TZ": "UTC"},
+            stderr=subprocess.DEVNULL, timeout=2,
+        ).decode().strip()
+        return datetime.strptime(started, "%a %b %d %H:%M:%S %Y").replace(tzinfo=timezone.utc)
+    except (ValueError, subprocess.SubprocessError):
+        return None
+
+
+def inventory(rex, socket, pi, caller):
+    uid = os.getuid()
+    endpoint = "unix://" + quote(socket, safe="/")
+    command = [rex, "--autostart=false", "--server", endpoint, "--timeout", "2s"]
+    deadline = time.monotonic() + 15
+
+    def socket_id():
+        info = os.lstat(socket)
+        if not stat.S_ISSOCK(info.st_mode) or info.st_uid != uid or info.st_mode & 0o077:
+            raise ValueError
+        return info.st_dev, info.st_ino
+
+    def query(*args):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ValueError
+        return json.loads(subprocess.check_output(
+            command + list(args), env={"LC_ALL": "C"}, stdin=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, timeout=min(3, remaining),
+        ))
+
+    def identity():
+        before = socket_id()
+        reply = query("whoami", "--json")
+        principal = reply["principal"]
+        if (before != socket_id() or reply["endpoint"] != endpoint
+                or principal["kind"] != "peer" or principal["transport"] != "unix"
+                or principal["uid"] != uid or not positive(reply["pid"])
+                or not ident(reply["instance_id"]) or not ident(reply["host_id"])
+                or not isinstance(reply["started_at"], str) or not reply["started_at"]):
+            raise ValueError
+        return (before, *(reply[k] for k in ("pid", "instance_id", "host_id", "started_at")))
+
+    instance = identity()
+    host = instance[3]
+
+    def call(*args):
+        if socket_id() != instance[0]:
+            raise ValueError
+        reply = query(*args)
+        if socket_id() != instance[0]:
+            raise ValueError
+        return reply
+
+    def blocks(session):
+        return call("block", "ls", "-s", session, "--json")["blocks"] or []
+
+    def pane(block):
+        if (block.get("host_id") == host and block.get("creator_name") == TERMINAL
+                and block.get("placement") == "placed"
+                and ident(block.get("window_id"), "window:")
+                and ident(block.get("block_id"), "block:") and block["block_id"] != caller):
+            return tuple(block.get(key) for key in
+                         ("block_id", "window_id", "host_id", "creator_name", "flavor", "owner"))
+        return None
+
+    def evidence(session, block):
+        def terminal(method):
+            return call("block", "call", "-s", session, "-b", block, method)
+
+        process = terminal("process")
+        fg, direct = process.get("foreground") or {}, process.get("child") or {}
+        pid = fg.get("pid")
+        if (not positive(pid) or fg.get("user_id") != uid or fg.get("path") != pi
+                or fg.get("script") or process["last_exit"] is not None or process.get("ancestors")
+                or any(direct.get(k) != fg.get(k) for k in ("pid", "user_id", "path", "name"))):
+            return None
+        cwd = fg.get("cwd")
+        start = process_started(pid)
+        if start is None or not isinstance(cwd, str) or not os.path.isabs(cwd):
+            return None
+        records = terminal("program_status")["records"]
+        if len(records) != 1:
+            return None
+        record = records[0]
+        if (record.get("app") != "pi" or record.get("effective_app", "pi") != "pi"
+                or record.get("id") or record.get("kind")
+                or record.get("state") not in ("idle", "done")
+                or (record.get("owner") or {}).get("pid") != pid
+                or (record.get("owner") or {}).get("name") != fg.get("name")):
+            return None
+        updated = datetime.fromisoformat(record["updated_at"].replace("Z", "+00:00"))
+        # ps reports whole seconds; don't attribute an OSC record from the
+        # process's start second, when it could predate this PID incarnation.
+        if (updated.tzinfo is None or updated < start + timedelta(seconds=1)
+                or updated > datetime.now(timezone.utc)):
+            return None
+        chosen = [r for r in terminal("program_resume_records")["records"] if r.get("chosen") is True]
+        if len(chosen) != 1:
+            return None
+        resume = chosen[0]
+        if (resume.get("trusted") is not True or resume.get("program") != "pi" or resume.get("cwd") != cwd
+                or (resume.get("owner") or {}).get("pid") != pid
+                or (resume.get("owner") or {}).get("name") != fg.get("name")):
+            return None
+        reported = datetime.fromisoformat(resume["reported_at"].replace("Z", "+00:00"))
+        if reported.tzinfo is None or reported < start or reported > datetime.now(timezone.utc):
+            return None
+        args = resume.get("command")
+        if (not isinstance(args, list) or len(args) != 3 or args[0] not in ("pi", pi)
+                or args[1] != "--session" or not isinstance(args[2], str)):
+            return None
+        ref = args[2]
+        if not ident(ref) and not (ref.startswith("/") and not ref.startswith("//")
+                                  and os.path.normpath(ref) == ref and ref.endswith(".jsonl")
+                                  and not any(ord(c) < 32 or ord(c) == 127 for c in ref)):
+            return None
+        return pid, start, ref, record["state"], updated, reported
+
+    rows = []
+    sessions = call("ls", "--json")["sessions"] or []
+    ids = [session["session_id"] for session in sessions]
+    for session in ids:
+        if not ident(session, "session:") or ids.count(session) != 1:
+            continue
+        snapshot = blocks(session)
+        for block in snapshot:
+            initial = pane(block)
+            if not initial:
+                continue
+            block_id, window_id = initial[:2]
+            if sum(b.get("block_id") == block_id for b in snapshot) != 1:
+                continue
+            try:
+                first = evidence(session, block_id)
+                if first is None or evidence(session, block_id) != first:
+                    continue
+                matches = [b for b in blocks(session) if b.get("block_id") == block_id]
+                if len(matches) != 1 or pane(matches[0]) != initial:
+                    continue
+            except (AttributeError, KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+                continue
+            pid, _, ref, state, _, _ = first
+            rows.append({"server_instance": instance[2], "session_id": session, "window_id": window_id, "block_id": block_id,
+                         "foreground_pid": pid, "osc_owner_pid": pid, "osc_state": state,
+                         "session_ref": hashlib.sha256(os.fsencode(ref)).hexdigest(),
+                         "observation_only": True, "safe_to_operate": False,
+                         "draft_state": "unverified"})
+    if identity() != instance:
+        raise ValueError
+    return rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--socket", required=True, help="exact local Rex Unix socket path")
+    parser.add_argument("--pi", required=True, help="trusted native Pi executable path (not a shim)")
+    args = parser.parse_args()
+    try:
+        if sys.platform != "darwin" or not all(os.path.isabs(p) for p in (args.socket, args.pi)):
+            raise ValueError
+        if os.getuid() != os.geteuid():
+            raise ValueError
+        rex = shutil.which("rex")
+        pi = os.path.realpath(args.pi)
+        if not rex or not os.path.isfile(pi) or not os.access(pi, os.X_OK):
+            raise ValueError
+        caller = os.environ.get("REX_BLOCK")
+        if caller and not ident(caller, "block:"):
+            raise ValueError
+        rows = inventory(os.path.abspath(rex), os.path.realpath(args.socket), pi, caller)
+    except (AttributeError, KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+        print("Rex Pi inventory unavailable: local identity or evidence could not be verified.", file=sys.stderr)
+        return 1
+    print(json.dumps(rows))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

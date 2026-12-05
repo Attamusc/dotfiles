@@ -1,0 +1,21 @@
+# Terminal palette from the Herdr Hyrule Twilight theme.
+background = #0d0e20
+foreground = #e9e3f4
+cursor-color = #ff9b88
+selection-background = #332b49
+palette = 0=#6f627e
+palette = 1=#f07f93
+palette = 2=#99ceac
+palette = 3=#e5c18b
+palette = 4=#a7b8f1
+palette = 5=#c2a3e6
+palette = 6=#91ccd2
+palette = 7=#d1c9df
+palette = 8=#978aa9
+palette = 9=#ffa6ae
+palette = 10=#b6e3c5
+palette = 11=#f3d8ac
+palette = 12=#c2cffb
+palette = 13=#d7baf7
+palette = 14=#b2e2e5
+palette = 15=#f4eefa
