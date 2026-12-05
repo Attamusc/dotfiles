@@ -2,6 +2,7 @@
   "defaultProvider": "github-copilot",
   "defaultModel": "gpt-6.2-sol",
   "defaultThinkingLevel": "high",
+  "defaultTools": ["+codemode"],
   "compaction": {
     "modelOverrides": {
       "github-copilot/gpt-6.2-sol": {

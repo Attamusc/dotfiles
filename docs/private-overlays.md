@@ -48,8 +48,10 @@ managed package selection.
 
 `.data/pi/agent/model-providers.json` maps GPT and Claude model families to
 providers. Override either family for one machine in
-`.data-private/pi/agent/model-providers.json`; agent definitions and utility
-extensions render from this map.
+`.data-private/pi/agent/model-providers.json`; agent definitions (including all
+Atta phase roles), utility extensions and saved Atta alternative-model selections
+render from this map. Visible launches and ordinary saved phases inherit their
+agent's configured model rather than forcing a provider.
 
 ```json
 {
@@ -64,6 +66,7 @@ set the matching `defaultProvider` and exclude the Copilot discovery extension:
 ```json
 {
   "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.2-sol",
   "extensions": ["-extensions/github-copilot-dynamic/index.ts"]
 }
 ```
@@ -105,8 +108,9 @@ live CLI enforcement or skill loading; deployment must verify those separately.
 
 ### Planner model
 
-The shared planner defaults to GPT-6.2 Sol at high effort. Override only its
-model on one machine in `.data-private/pi/agent/planner.json`:
+The planner, worker, evidence, maker, and checker default to GPT-6.2 Sol
+through the configured GPT provider. The planner runs at high effort.
+Override only its model on one machine in `.data-private/pi/agent/planner.json`:
 
 ```json
 {

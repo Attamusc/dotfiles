@@ -188,9 +188,9 @@ Slash commands are the user's to run. You have no way to invoke one; emitting `/
 
 | Agent | Purpose | Model | Effort |
 |-------|---------|-------|--------|
-| `planner` | Interactive planning collaborator when deliberately delegated; investigates facts and drafts a compact proposal and grounded tasks. | GPT-6.2-sol | high |
+| `planner` | Interactive planning collaborator when deliberately delegated; investigates facts and drafts a compact proposal and grounded tasks. | GPT Sol (provider-specific) | high |
 | `scout` | Fast codebase reconnaissance | GPT-6-luna (fast, cheap) | low |
-| `worker` | Implements tasks from todos, makes polished commits. Reports back if a todo is missing examples/references. | GPT-6.2-sol | low |
+| `worker` | Implements tasks from todos, makes polished commits. Reports back if a todo is missing examples/references. | GPT Sol (provider-specific) | low |
 | `reviewer` | Code review for quality, security, and correctness; Pi by default, private native selection supported | Claude Opus 5.5 (Pi) / Opus (native Claude) | high |
 | `validator` | Declared integration contracts; Pi by default, private native selection supported | Claude Opus 5.5 (Pi) / Opus (native Claude) | high |
 | `workflow-reviewer` | Explicit Pi reviewer for saved Pi-only workflows, independent of private selection | Claude Opus 5.5 | high |

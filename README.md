@@ -68,6 +68,26 @@ lifecycle:
 Package-manager, download, checksum, and command-verification failures stop the
 responsible stage. Re-running `./install.sh` resumes the idempotent stages.
 
+### Optional Fedora keyboard remap
+
+The `keyd` config makes Caps Lock send Escape on tap and act as Ctrl when
+held with another key. Chezmoi manages `~/.config/keyd/default.conf`; it does
+not install the package or change system keyboard settings during bootstrap.
+
+On a Fedora workstation with `keyd` available in DNF, run:
+
+```sh
+sudo dnf install keyd
+chezmoi apply --exclude=scripts --refresh-externals=never --error-on-conflict ~/.config/keyd
+keyd check ~/.config/keyd/default.conf
+sudo install -m 0644 ~/.config/keyd/default.conf /etc/keyd/default.conf
+sudo systemctl enable --now keyd.service
+```
+
+The `install` command replaces `/etc/keyd/default.conf`; check for existing
+mappings first. After copying a later config update, run `sudo keyd reload`.
+To disable the remap, run `sudo systemctl disable --now keyd.service`.
+
 ## Shared command baseline
 
 The shared workflow includes:

@@ -120,17 +120,23 @@ test('staged Claude roles preserve explicit controls and task bindings', async t
   }
 });
 
-test('common guidance requires role/model defaults without per-call harness overrides', () => {
+test('common guidance inherits machine defaults and labels Pi-only tool narrowing', () => {
   const skill = read('dot_pi/agent/skills/atta-work/SKILL.md');
   const example = skill.split('```typescript')[1].split('```')[0];
   assert.doesNotMatch(example, /model:|tools:|thinking:/);
-  assert.match(skill, /MUST declare/);
-  for (const row of [
-    '| caller, maker, evidence | `github-copilot/gpt-6.2-sol` | `gpt-6.2-sol` | high |',
-    '| judge, prose-checker | `github-copilot/claude-opus-5.5` | `claude-opus-5.5` | high |',
-    '| alternative facts | `github-copilot/gpt-6-luna` | `gpt-6-luna` | high |',
-  ]) assert.ok(skill.includes(row), row);
-  assert.match(skill, /definition defaults/i); assert.match(skill, /Pi-only/); assert.match(skill, /read-only Pi/);
+  assert.match(skill, /MUST declare runner, model, thinking and permissions/);
+  assert.match(skill, /machine-configured agent definitions/);
+  assert.match(skill, /\.data-private\/pi\/agent\/model-providers\.json/);
+  assert.match(skill, /omit the model override and inherit/);
+  assert.match(skill, /Never hardcode a provider or silently switch providers/);
+  assert.match(skill, /independent reviewer\/validator gates/);
+  assert.match(skill, /public Pi defaults or private native Claude/);
+  assert.match(skill, /deliberately Pi-only pass/);
+  const piExample = skill.split('```typescript')[2].split('```')[0];
+  assert.match(piExample, /tools: "read,bash,codemode"/);
+  assert.doesNotMatch(piExample, /model:|thinking:/);
+  assert.match(skill, /Per-spawn Pi model\/tools overrides are Pi-only/);
+  assert.match(skill, /Unsupported Copilot controls are rejected, never dropped or translated/);
 });
 
 // Optional source characterization: never execute extension module factories or launchers.

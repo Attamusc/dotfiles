@@ -745,25 +745,28 @@ assert fedora_config["env"] == {
 darwin = darwin_config["tools"]
 fedora = fedora_config["tools"]
 shared = {
-    "go": "1.26",
+    "go": "1.27",
     "go:github.com/attamusc/spin": {
         "version": "0.1.0",
         "depends": "go",
     },
-    "node": "25.8.1",
-    "rust": "1.97",
+    "node": "26.13.1",
+    "rust": "1.100",
 }
 assert darwin == shared
 assert fedora == {
     **shared,
     "bob": "4",
     "ghq": "1",
-    "herdr": "0.9.1",
-    "jj": "0.44.0",
-    "jjui": "0.10.9",
-    "lazygit": "0.64.0",
+    "herdr": "0.9.5",
+    "jj": "0.47.1",
+    "jjui": "0.10.13",
+    "lazygit": "0.66.3",
     "npm:@github/copilot": "1",
-    "npm:@opencode/cli": "2.0.28",
+    "npm:@opencode/cli": {
+        "version": "2.4.0",
+        "allow_builds": ["@opencode/cli"],
+    },
     "sheldon": "0.8.5",
     "starship": "1",
     "television": "0.15.9",
@@ -1196,6 +1199,7 @@ for package in settings["packages"]:
     if package.startswith("git:github.com/Attamusc/"):
         assert re.search(r"@[0-9a-f]{40}$", package)
 assert mcp == {"mcpServers": {}}
+assert settings["defaultTools"] == ["+codemode"]
 assert "lastChangelogVersion" not in settings
 assert settings["quietStartup"] is True
 assert opencode == {
@@ -1228,14 +1232,16 @@ for document in (settings, mcp, opencode):
 PY
 
   mkdir -p "$pi_routing_public" "$pi_routing_private"
-  for agent in adversarial-reviewer planner researcher reviewer scout validator worker; do
+  for agent in adversarial-reviewer planner researcher private_reviewer scout private_validator worker evidence maker checker judge prose-checker; do
     render_source_template darwin arm64 '' '' \
-      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_public/$agent.md"
+      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_public/${agent#private_}.md"
   done
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/extensions/answer/index.ts.tmpl "$pi_routing_public/answer.ts"
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/settings.json.tmpl "$pi_routing_public/settings.json"
+  render_source_template darwin arm64 '' '' \
+    dot_pi/agent/workflows/atta-task.ts.tmpl "$pi_routing_public/atta-task.ts"
 
   mkdir -p "$(dirname "$private_providers")"
   cat >"$private_providers" <<'EOF'
@@ -1247,23 +1253,26 @@ EOF
   cat >"$private_settings" <<'EOF'
 {
   "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.2-sol",
   "packages": ["git:github.com/example/private-package@0123456789abcdef0123456789abcdef01234567"],
   "extensions": ["-extensions/github-copilot-dynamic/index.ts"]
 }
 EOF
-  for agent in adversarial-reviewer planner researcher reviewer scout validator worker; do
+  for agent in adversarial-reviewer planner researcher private_reviewer scout private_validator worker evidence maker checker judge prose-checker; do
     render_source_template darwin arm64 '' '' \
-      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_private/$agent.md"
+      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_private/${agent#private_}.md"
   done
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/extensions/answer/index.ts.tmpl "$pi_routing_private/answer.ts"
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/settings.json.tmpl "$pi_routing_private/settings.json"
+  render_source_template darwin arm64 '' '' \
+    dot_pi/agent/workflows/atta-task.ts.tmpl "$pi_routing_private/atta-task.ts"
   cp -R "$pi_routing_private" "$pi_routing_planner_private"
   printf '%s\n' '{"model":"synthetic-planner"}' >"$PUBLIC_SOURCE/.data-private/pi/agent/planner.json"
-  for agent in adversarial-reviewer planner researcher reviewer scout validator worker; do
+  for agent in adversarial-reviewer planner researcher private_reviewer scout private_validator worker; do
     render_source_template darwin arm64 '' '' \
-      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_planner_private/$agent.md"
+      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_planner_private/${agent#private_}.md"
   done
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/settings.json.tmpl "$pi_routing_planner_private/settings.json"
@@ -1275,8 +1284,9 @@ import pathlib
 import re
 import sys
 
-def check(root, gpt_provider, claude_provider, expected_extensions, planner_model="gpt-6.2-sol"):
+def check(root, gpt_provider, claude_provider, sol_model, expected_extensions, planner_model=None):
     root = pathlib.Path(root)
+    planner_model = planner_model or sol_model
     expected_models = {
         "adversarial-reviewer.md": f"{claude_provider}/claude-opus-5.5",
         "planner.md": f"{gpt_provider}/{planner_model}",
@@ -1284,19 +1294,31 @@ def check(root, gpt_provider, claude_provider, expected_extensions, planner_mode
         "reviewer.md": f"{claude_provider}/claude-opus-5.5",
         "scout.md": f"{gpt_provider}/gpt-6-luna",
         "validator.md": f"{claude_provider}/claude-opus-5.5",
-        "worker.md": f"{gpt_provider}/gpt-6.2-sol",
+        "worker.md": f"{gpt_provider}/{sol_model}",
+        "evidence.md": f"{gpt_provider}/{sol_model}",
+        "maker.md": f"{gpt_provider}/{sol_model}",
+        "checker.md": f"{gpt_provider}/{sol_model}",
+        "judge.md": f"{claude_provider}/claude-opus-5.5",
+        "prose-checker.md": f"{claude_provider}/claude-opus-5.5",
     }
     for filename, expected in expected_models.items():
         source = (root / filename).read_text()
         actual = re.search(r"^model:\s*(\S+)$", source, re.MULTILINE).group(1)
         assert actual == expected, (filename, actual, expected)
 
+    task = (root / "atta-task.ts").read_text()
+    assert f'opus: "{claude_provider}/claude-opus-5.5"' in task
+    assert f'luna: "{gpt_provider}/gpt-6-luna"' in task
+
     answer = (root / "answer.ts").read_text()
     assert f'const PROVIDER_ID = "{gpt_provider}";' in answer
 
     settings = json.loads((root / "settings.json").read_text())
     assert settings["defaultProvider"] == gpt_provider
-    assert settings["defaultModel"] == "gpt-6.2-sol"
+    assert settings["defaultModel"] == sol_model
+    assert settings["compaction"]["modelOverrides"] == {
+        "github-copilot/gpt-6.2-sol": {"reserveTokens": 65536},
+    }
     assert settings["extensions"] == expected_extensions
     managed = "git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48"
     assert settings["packages"].count(managed) == 1
@@ -1308,18 +1330,21 @@ check(
     sys.argv[1],
     "github-copilot",
     "github-copilot",
+    "gpt-6.2-sol",
     [],
 )
 check(
     sys.argv[2],
     "openai-codex",
     "anthropic",
+    "gpt-6.2-sol",
     ["-extensions/github-copilot-dynamic/index.ts"],
 )
 check(
     sys.argv[3],
     "openai-codex",
     "anthropic",
+    "gpt-6.2-sol",
     ["-extensions/github-copilot-dynamic/index.ts"],
     planner_model="synthetic-planner",
 )
@@ -1878,7 +1903,7 @@ render_platform() {
   local archive="$WORK/$platform.tar"
   local config="$WORK/config/chezmoi.toml"
   local state="$WORK/state-$platform.boltdb"
-  local override source_only mcp_config
+  local override source_only private_file
 
   # Inject ignored artifacts so the archive exercises chezmoi's own filters.
   mkdir -p "$PUBLIC_SOURCE/dot_local/bin/__pycache__"
@@ -2024,10 +2049,11 @@ render_platform() {
         fail "Datadog configuration leaked into $platform render: $datadog_path"
     done
   fi
-  for mcp_config in "$rendered/.pi/agent/mcp.json" "$rendered/.config/opencode/opencode.jsonc"; do
+  for private_file in "$rendered/.pi/agent/mcp.json" "$rendered/.config/opencode/opencode.jsonc" \
+      "$rendered/.pi/agent/agents/reviewer.md" "$rendered/.pi/agent/agents/validator.md"; do
     [[ $(python3 -c 'import os,stat,sys; print(f"{stat.S_IMODE(os.stat(sys.argv[1]).st_mode):o}")' \
-        "$mcp_config") == 600 ]] || \
-      fail "$platform rendered MCP configuration is not mode 0600: $mcp_config"
+        "$private_file") == 600 ]] || \
+      fail "$platform rendered private file is not mode 0600: $private_file"
   done
   printf 'ok: %s public configuration renders without a private overlay\n' "$platform"
   check_json_files "$rendered" "$platform rendered"
