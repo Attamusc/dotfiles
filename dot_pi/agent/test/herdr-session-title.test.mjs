@@ -11,7 +11,7 @@ const finished = (text, stopReason = "stop") => ({ stopReason, content: [{ type:
 function harness(t, overrides = {}) {
   const dir = mkdtempSync(join(tmpdir(), "herdr-title-test-"));
   const saved = {};
-  for (const [key, value] of Object.entries({ HC_TERMINAL_ID: "fixture-t1", PI_SUBAGENT_AGENT: null, PI_OFFLINE: null, ...overrides.env })) {
+  for (const [key, value] of Object.entries({ HC_TERMINAL_ID: "fixture-t1", REX_BLOCK: null, PI_SUBAGENT_AGENT: null, PI_OFFLINE: null, ...overrides.env })) {
     saved[key] = process.env[key];
     if (value == null) delete process.env[key];
     else process.env[key] = value;
@@ -23,12 +23,14 @@ function harness(t, overrides = {}) {
       else process.env[key] = value;
     }
   });
-  const callbacks = new Map(), requests = [], written = [];
+  const callbacks = new Map(), requests = [], written = [], terminalTitles = [];
   let name = overrides.name, id = "new-session";
   const file = join(dir, "fixture.jsonl");
   if (overrides.existing) writeFileSync(file, "Existing-session sentinel. Never inspect this file.");
   const ctx = {
     mode: overrides.mode ?? "tui",
+    cwd: "/workspace/reference-notes",
+    ui: { setTitle: title => terminalTitles.push(title) },
     model: { provider: "offline-fixture", id: "fixture-model" },
     sessionManager: {
       getSessionId: () => id,
@@ -44,14 +46,16 @@ function harness(t, overrides = {}) {
       },
     },
   };
-  const emit = (type, data = {}) => callbacks.get(type)?.({ type, ...data }, ctx);
+  const emit = (type, data = {}) => {
+    for (const handler of callbacks.get(type) ?? []) handler({ type, ...data }, ctx);
+  };
   extension({
-    on: (type, handler) => callbacks.set(type, handler),
+    on: (type, handler) => callbacks.set(type, [...(callbacks.get(type) ?? []), handler]),
     getSessionName: () => name,
     setSessionName: next => { name = next; written.push(next); emit("session_info_changed", { name }); },
   });
   return {
-    ctx, requests, written, emit,
+    ctx, requests, written, terminalTitles, emit,
     start: (reason = "startup") => emit("session_start", { reason }),
     input: (text, extra) => emit("input", { text, source: "interactive", ...extra }),
     run: (prompt, extra) => emit("before_agent_start", {
@@ -88,6 +92,38 @@ test("one bounded request uses the active model and only the first substantive s
   assert.equal(options.maxTokens, 48);
   assert.equal(options.cacheRetention, "none");
   assert.deepEqual(h.written, ["Fix broken reference links"]);
+  assert.deepEqual(h.terminalTitles, [], "Herdr keeps Pi's own terminal title");
+});
+
+test("titles a new Rex session without Herdr", async t => {
+  const h = harness(t, { env: { HC_TERMINAL_ID: null, REX_BLOCK: "block:fixture" } });
+  h.start();
+  h.input(task); h.run(task);
+  await h.flush();
+  assert.equal(h.requests.length, 1);
+  assert.deepEqual(h.written, ["Fix broken reference links"]);
+  assert.deepEqual(h.terminalTitles, ["Fix broken reference links"]);
+});
+
+test("uses the plain directory or session name in Rex even offline", async t => {
+  const h = harness(t, { env: { HC_TERMINAL_ID: null, REX_BLOCK: "block:fixture", PI_OFFLINE: "1" } });
+  h.start();
+  h.emit("resources_discover", { reason: "startup" });
+  await h.flush();
+  h.rename("My reference notes");
+  h.rename(undefined);
+  h.input(task); h.run(task);
+  assert.deepEqual(h.terminalTitles, ["reference-notes", "My reference notes", "reference-notes"]);
+  assert.deepEqual(h.requests, []);
+});
+
+test("does not write a deferred Rex title after session shutdown", async t => {
+  const h = harness(t, { env: { HC_TERMINAL_ID: null, REX_BLOCK: "block:fixture" } });
+  h.start();
+  h.emit("resources_discover", { reason: "startup" });
+  h.emit("session_shutdown", { reason: "quit" });
+  await h.flush();
+  assert.deepEqual(h.terminalTitles, []);
 });
 
 for (const [caseName, overrides, reason] of [
@@ -98,7 +134,8 @@ for (const [caseName, overrides, reason] of [
   ["a reload", {}, "reload"],
   ["a print run", { mode: "print" }, "startup"],
   ["an ephemeral session", { ephemeral: true }, "startup"],
-  ["a non-Herdr terminal", { env: { HC_TERMINAL_ID: null } }, "startup"],
+  ["a terminal outside Herdr and Rex", { env: { HC_TERMINAL_ID: null } }, "startup"],
+  ["a managed child in Rex", { env: { HC_TERMINAL_ID: null, REX_BLOCK: "block:fixture", PI_SUBAGENT_AGENT: "scout" } }, "startup"],
   ["a managed Pi child", { env: { PI_SUBAGENT_AGENT: "scout" } }, "startup"],
   ["an agent-less managed Pi child", { env: { PI_SUBAGENT_AGENT: "" } }, "startup"],
   ["offline mode", { env: { PI_OFFLINE: "1" } }, "startup"],
