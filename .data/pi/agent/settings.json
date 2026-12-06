@@ -23,5 +23,5 @@
   "hideThinkingBlock": false,
   "editorPaddingX": 2,
   "quietStartup": true,
-  "tuiMode": "fullscreen"
+  "tuiMode": "regular"
 }
