@@ -200,7 +200,8 @@ runtime compatibility proof.
 
 Verification baseline: `npm test` and inspected deterministic integration tests.
 The opt-in real-Herdr test, provider prompts, host repin and fresh-Pi rollout need
-separate approval. Herdr remains the sole visible pane/session/lifecycle owner.
+separate approval. This check covers Herdr's pane, session, and lifecycle
+ownership; Rex is a separate host path.
 
 ## 3. Read-only workstation readiness report
 

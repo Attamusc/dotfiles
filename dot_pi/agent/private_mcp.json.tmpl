@@ -1,1 +1,9 @@
-{{- template "merge-json" (dict "public" ".data/pi/agent/mcp.json" "private" ".data-private/pi/agent/mcp.json" "sourceDir" .chezmoi.sourceDir "wrapKey" "mcpServers") -}}
+{{- $config := includeTemplate "merge-json" (dict "public" ".data/pi/agent/mcp.json" "private" ".data-private/pi/agent/mcp.json" "sourceDir" .chezmoi.sourceDir "wrapKey" "mcpServers") | mustFromJson -}}
+{{- $path := ".data-private/pi/agent/mcp-pi-only.json" -}}
+{{- if stat (joinPath .chezmoi.sourceDir $path) -}}
+  {{- $private := include $path | mustFromJson -}}
+  {{- range $name, $server := $private.mcpServers -}}
+    {{- $_ := set $config.mcpServers $name $server -}}
+  {{- end -}}
+{{- end -}}
+{{ $config | toPrettyJson }}

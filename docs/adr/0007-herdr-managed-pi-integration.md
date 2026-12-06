@@ -4,7 +4,7 @@
 **Date:** 2026-08-19
 **Supersedes:** The external `pi-herdr` reporter decisions in ADR-0001 and ADR-0002
 **Superseded by:** —
-**Related:** ADR-0006 (Herdr is the sole supported multiplexer)
+**Related:** [ADR-0009](0009-rex-primary-pi-terminal-on-macos.md) (terminal host ownership)
 
 ## Context
 
@@ -20,7 +20,7 @@ Herdr 0.8.0 ships a managed Pi integration. A live control installed integration
 - The ordered Pi setup hook runs `herdr integration install pi` after reconciling Pi packages on macOS and Fedora.
 - Chezmoi does not copy or edit `~/.pi/agent/extensions/herdr-agent-state.ts`; Herdr owns and may replace that generated file.
 - Runtime consumers depend on Herdr's protocol evidence (`source = herdr:pi`, `agent = pi`, `kind = path`), not on the generated extension's implementation.
-- No second Pi status reporter is retained as a fallback. Rollback is an explicit version-control decision, consistent with ADR-0006.
+- No second Pi status reporter is retained as a fallback. Rollback is an explicit version-control decision, consistent with ADR-0009.
 
 ## Consequences
 

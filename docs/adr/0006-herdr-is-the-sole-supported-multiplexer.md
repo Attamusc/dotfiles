@@ -1,9 +1,9 @@
 # ADR-0006: Herdr is the sole supported multiplexer
 
-**Status:** Accepted
+**Status:** Superseded
 **Date:** 2026-08-07
 **Supersedes:** ADR-0001; the cmux-preservation and rollback invariants in ADR-0002
-**Superseded by:** —
+**Superseded by:** [ADR-0009](0009-rex-primary-pi-terminal-on-macos.md)
 **Related:** ADR-0002 (fork lineage), ADR-0003 (editors in dedicated Herdr tabs),
 `.pi/plans/2026-08-06-fedora-dotfiles-portability/plan.md`
 

@@ -6,6 +6,9 @@ packages/
 research/
 scripts/
 tests/
+**/__pycache__
+**/__pycache__/**
+**/*.pyc
 
 {{ if ne .chezmoi.os "darwin" }}
 .agents/skills/dd-apm

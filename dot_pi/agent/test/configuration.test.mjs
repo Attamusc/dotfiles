@@ -314,10 +314,10 @@ test("OpenCode and Copilot prefer GPT with a Claude advisor boundary", () => {
     assert.equal(source.match(/^model:\s*(\S+)$/m)?.[1], model, file);
   }
 
-  const copilotSettingsPath = runningFromSource
-    ? join(sourceTreeRoot, "dot_copilot", "private_settings.json")
-    : join(homedir(), ".copilot", "settings.json");
-  const copilotSettings = JSON.parse(readFileSync(copilotSettingsPath, "utf8"));
+  const copilotSettingsPath = join(homedir(), ".copilot", "settings.json");
+  const copilotSettings = JSON.parse(runningFromSource
+    ? renderManagedFile(sourceTreeRoot, copilotSettingsPath)
+    : readFileSync(copilotSettingsPath, "utf8"));
   assert.equal(copilotSettings.model, "gpt-6.2-sol");
   assert.equal(copilotSettings.subagents.agents.advisor.model, "claude-opus-5.5");
   assert.equal(copilotSettings.subagents.agents.planner.model, "gpt-6.2-sol");

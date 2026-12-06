@@ -859,7 +859,16 @@ test("verification skills preserve pinned provenance", async () => {
   for (const skill of SKILLS) { const source = await read(`${skill}/UPSTREAM.md`, SKILL_ROOT); assert.match(source, /889ec4b68fa5aab0e867dad71ec3fdf386ae48f3/); assert.match(source, /^- License: MIT$/m); assert.match(source, /^## Local deviations$/m); assert.match(source, /UPSTREAM-SKILL\.md/); }
 });
 
-test("control-cli remains a Herdr-only protocol without process-management code", async () => {
+test("control-cli supports native Rex peers without process-management code", async () => {
   const source = await read("control-cli/SKILL.md", SKILL_ROOT);
-  assert.doesNotMatch(source, /\btmux\b/i); assert.doesNotMatch(source, /\b(?:child_process|spawnSync|execFile|execSync|fork)\s*\(/); assert.match(source, /does not implement a terminal, PTY, daemon, pane manager, process supervisor, status reporter/); assert.match(source, /`pi-interactive-subagents` \+ Herdr/); assert.match(source, /Do not improvise a substitute runtime/);
+  assert.doesNotMatch(source, /\btmux\b/i);
+  assert.doesNotMatch(source, /\b(?:child_process|spawnSync|execFile|execSync|fork)\s*\(/);
+  assert.match(source, /does not implement a terminal, PTY, daemon, pane manager, process supervisor, status reporter/);
+  assert.match(source, /`pi-interactive-subagents` on the selected host \(Rex in Rex, Herdr in Herdr\)/);
+  assert.match(source, /native Rex CLI agent peer.*Rex/i);
+  assert.match(source, /explicit request.*authorizes.*bounded launch and messaging/i);
+  assert.match(source, /Do not improvise a substitute runtime/);
+  assert.match(source, /Never automatically accept permission or trust prompts/);
+  assert.match(source, /settled turn.*does not imply process exit/i);
+  assert.doesNotMatch(source, /Herdr-only|fixture-only|does not authorize ad hoc Rex/i);
 });

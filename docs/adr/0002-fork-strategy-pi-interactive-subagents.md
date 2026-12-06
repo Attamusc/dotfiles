@@ -4,7 +4,7 @@
 **Date:** 2026-07-06
 **Supersedes:** —
 **Superseded by:** ADR-0006 (cmux preservation and runtime rollback only)
-**Related:** ADR-0001 (historical additive framing), ADR-0006 (current Herdr-only contract),
+**Related:** ADR-0001 (historical additive framing), ADR-0009 (current terminal ownership contract),
 `.pi/plans/bbq-2026-07-06/grill/2026-07-06-cmux-herdr-lazyvim-helix.md` (D2, D4)
 
 ## Context
@@ -44,7 +44,7 @@ Cherry-picking specific edxeth features (`mode: background`, orchestrator
 mode, `allow-model-override`) is deferred to lived experience — no
 pre-commitments in this ADR.
 
-> **Current contract (ADR-0006):** The Attamusc fork remains the selected
+> **Current contract (ADR-0009):** The Attamusc fork remains the selected
 > package lineage and may remain generally multi-backend. This repository no
 > longer preserves, configures, tests, or guarantees its cmux backend. The
 > strict-superset and cmux rollback requirements below record the migration

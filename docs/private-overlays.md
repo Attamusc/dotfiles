@@ -14,6 +14,8 @@ independent encrypted backup when these values are required to rebuild a host.
 Private `packages` and `extensions` append to public arrays in public-first
 order. Exact duplicates appear once. Other private top-level scalar values
 override public scalars; nested objects are not promised whole-value replacement.
+Pi owns `lastChangelogVersion`: rendering preserves the destination's existing
+value, or leaves it absent on a fresh install.
 
 ```json
 {
@@ -134,7 +136,9 @@ when also setting `callbackPort`; the converter does not add a missing URL port.
 It also does not translate Pi's `${NAME}` or `!command` credential interpolation
 into OpenCode's syntax. Keep those Pi-only forms out of the shared registry.
 Adapter-specific fields such as `directTools`, `disabled`, and
-`requestTimeoutMs` are not part of this registry.
+`requestTimeoutMs` are not part of this registry. Put servers intended only for
+Pi in `.data-private/pi/agent/mcp-pi-only.json`, using the same `mcpServers`
+shape. Pi merges this file after the shared registry; OpenCode does not read it.
 
 Pi loads `builtin:mcp` by default. Do not also configure `pi-mcp-adapter`.
 Built-in server management uses `/mcp` or `pi mcp list`; default tool exposure
@@ -189,6 +193,8 @@ and [multiple-version rules](https://mise.jdx.dev/dev-tools/versions.html#multip
 
 ## Other local seams
 
+- `.data-private/copilot/settings.json` overrides shared Copilot settings on one
+  machine, for example `{ "autoUpdatesChannel": "stable" }`.
 - `.local-skills/` links untracked skills into active skill roots.
 - `~/.gitconfig.local` owns credentials, signing, and work-host Git settings.
 - `~/.localrc` owns private shell configuration.

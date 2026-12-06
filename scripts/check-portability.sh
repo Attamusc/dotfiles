@@ -1196,7 +1196,7 @@ for package in settings["packages"]:
     if package.startswith("git:github.com/Attamusc/"):
         assert re.search(r"@[0-9a-f]{40}$", package)
 assert mcp == {"mcpServers": {}}
-assert settings["lastChangelogVersion"] == "1.3.0"
+assert "lastChangelogVersion" not in settings
 assert settings["quietStartup"] is True
 assert opencode == {
     "model": "github-copilot/gpt-6-sol",
@@ -1571,35 +1571,71 @@ EOF
   printf 'ok: portable public Pi and agent configuration\n'
 }
 
-check_herdr_contract() {
+check_machine_local_rendering() {
+  local private="$PUBLIC_SOURCE/.data-private"
+  local target="$WORK/home/.pi/agent/settings.json"
+  local settings_template=dot_pi/agent/settings.json.tmpl
+  local rendered="$WORK/machine-local"
+
+  mkdir -p "$rendered" "$(dirname "$target")" "$private/pi/agent" "$private/copilot"
+  printf '%s\n' '{"lastChangelogVersion":"9.2.1","theme":"destination-only"}' >"$target"
+  printf '%s\n' '{"lastChangelogVersion":"0.0.1"}' >"$private/pi/agent/settings.json"
+  printf '%s\n' '{"autoUpdatesChannel":"stable"}' >"$private/copilot/settings.json"
+  printf '%s\n' '{"mcpServers":{"pi-only":{"url":"https://pi-only.example.invalid/mcp"}}}' >"$private/pi/agent/mcp-pi-only.json"
+  printf '%s\n' '{"mcpServers":{"shared":{"url":"https://shared.example.invalid/mcp"}}}' >"$private/pi/agent/mcp.json"
+
+  render_source_template darwin arm64 '' '' "$settings_template" "$rendered/settings.json"
+  render_source_template darwin arm64 '' '' dot_copilot/private_settings.json.tmpl "$rendered/copilot.json"
+  render_source_template darwin arm64 '' '' dot_pi/agent/private_mcp.json.tmpl "$rendered/mcp.json"
+  render_source_template darwin arm64 '' '' dot_config/opencode/private_opencode.jsonc.tmpl "$rendered/opencode.json"
+  jq -e '.lastChangelogVersion == "9.2.1" and .theme == "system"' "$rendered/settings.json" >/dev/null
+  jq -e '.autoUpdatesChannel == "stable" and .model == "gpt-6.2-sol"' "$rendered/copilot.json" >/dev/null
+  jq -e '.mcpServers | keys == ["pi-only", "shared"]' "$rendered/mcp.json" >/dev/null
+  jq -e '.mcp.servers | keys == ["shared"]' "$rendered/opencode.json" >/dev/null
+
+  rm -f -- "$target"
+  render_source_template darwin arm64 '' '' "$settings_template" "$rendered/settings.json"
+  jq -e 'has("lastChangelogVersion") | not' "$rendered/settings.json" >/dev/null
+  rm -rf -- "$private"
+  printf 'ok: machine-local Pi and Copilot rendering\n'
+}
+
+check_terminal_host_contract() {
   local adr1="$PUBLIC_SOURCE/docs/adr/0001-additive-migration-cmux-herdr.md"
   local adr2="$PUBLIC_SOURCE/docs/adr/0002-fork-strategy-pi-interactive-subagents.md"
   local adr6="$PUBLIC_SOURCE/docs/adr/0006-herdr-is-the-sole-supported-multiplexer.md"
   local adr7="$PUBLIC_SOURCE/docs/adr/0007-herdr-managed-pi-integration.md"
+  local adr9="$PUBLIC_SOURCE/docs/adr/0009-rex-primary-pi-terminal-on-macos.md"
   local agents="$PUBLIC_SOURCE/dot_pi/agent/AGENTS.md"
   local lifecycle_files="$WORK/herdr-lifecycle-files"
   local lifecycle_probe="$WORK/herdr-lifecycle-probe.sh"
   local lifecycle_pattern='systemctl([^#]*)(enable|start)([^#]*)herdr|(^|[;&|[:space:]])herdr[[:space:]]+(serve|server|daemon|start-server)([;&|[:space:]]|$)'
   local relative_path runtime_file
 
-  [[ -f "$adr1" && -f "$adr2" && -f "$adr6" && -f "$adr7" && -f "$agents" ]] || \
-    fail "Herdr architecture decision set is incomplete"
+  [[ -f "$adr1" && -f "$adr2" && -f "$adr6" && -f "$adr7" && -f "$adr9" && -f "$agents" ]] || \
+    fail "terminal architecture decision set is incomplete"
   grep -Fq '**Status:** Superseded' "$adr1" || fail "ADR-0001 still claims the active mux contract"
-  grep -Fq '**Superseded by:** ADR-0006' "$adr1" || fail "ADR-0001 lacks its Herdr-only forward reference"
+  grep -Fq '**Superseded by:** ADR-0006' "$adr1" || fail "ADR-0001 lacks its terminal ownership forward reference"
   grep -Fq '**Superseded by:** ADR-0006 (cmux preservation and runtime rollback only)' "$adr2" || \
     fail "ADR-0002 does not delimit its superseded runtime contract"
-  grep -Fq '**Status:** Accepted' "$adr6" || fail "Herdr-only ADR is not accepted"
-  grep -Fq 'sole multiplexer for Pi and visible subagent sessions' "$adr6" || \
-    fail "Herdr-only ADR does not state the sole mux contract"
-  grep -Fq 'Rollback is version-control-based' "$adr6" || \
-    fail "Herdr-only ADR lacks the version-control rollback boundary"
+  grep -Fq '**Status:** Superseded' "$adr6" || fail "ADR-0006 still claims the active host contract"
+  grep -Fq "**Superseded by:** [ADR-0009](${adr9##*/})" "$adr6" || fail "ADR-0006 lacks its successor link"
+  grep -Fq '**Status:** Accepted' "$adr9" || fail "terminal ownership ADR is not accepted"
+  grep -Fq "**Supersedes:** [ADR-0006](${adr6##*/})" "$adr9" || fail "ADR-0009 lacks its predecessor link"
+  grep -Fq 'Rex owns Pi and visible Pi children in a native Rex terminal' "$adr9" || \
+    fail "terminal ownership ADR does not name Rex as the native Rex host"
+  grep -Fq 'Herdr owns' "$adr9" || fail "terminal ownership ADR drops the Herdr path"
+  grep -Fq 'Rollback is version-control-based' "$adr9" || \
+    fail "terminal ownership ADR lacks the version-control rollback boundary"
   grep -Fq '**Status:** Accepted' "$adr7" || fail "Herdr-managed Pi integration ADR is not accepted"
   grep -Fq 'does not install the external `Attamusc/pi-herdr` package' "$adr7" || \
     fail "Pi integration ADR does not retire the external reporter"
   grep -Fq 'herdr integration install pi' "$adr7" || \
     fail "Pi integration ADR does not name the managed install contract"
-  grep -Fq 'Herdr as its sole Pi/subagent multiplexer' "$agents" || \
-    fail "active agent guidance does not name Herdr as sole mux"
+  grep -Fq 'Use Rex first for work in Rex.' "$agents" || \
+    fail "active agent guidance does not prefer Rex in Rex"
+  grep -Fq 'Herdr in a Herdr terminal' "$agents" || \
+    fail "active agent guidance does not preserve Herdr terminal ownership"
   grep -Fq 'tmux as a supported fallback' "$agents" || \
     fail "active agent guidance does not delimit tmux ownership"
   grep -Fq 'Herdr starts its per-user server automatically; do not add a second lifecycle manager.' "$agents" || \
@@ -1621,7 +1657,7 @@ check_herdr_contract() {
   grep -Eiq "$lifecycle_pattern" "$lifecycle_probe" || \
     fail "Herdr lifecycle scanner misses managed systemd startup"
 
-  printf 'ok: Herdr-only multiplexer decision contract\n'
+  printf 'ok: Rex and Herdr terminal ownership contract\n'
 }
 
 check_pi_lsp_runtime_contract() {
@@ -1714,7 +1750,7 @@ check_documentation_contract() {
     'scripts/check-portability.sh' \
     'chezmoi diff' \
     'chezmoi apply' \
-    'docs/adr/0006-herdr-is-the-sole-supported-multiplexer.md' \
+    'docs/adr/0009-rex-primary-pi-terminal-on-macos.md' \
     'docs/private-overlays.md'; do
     grep -Fq "$required" "$readme" || fail "README is missing required documentation anchor: $required"
   done
@@ -1828,6 +1864,10 @@ render_platform() {
   local state="$WORK/state-$platform.boltdb"
   local override source_only mcp_config
 
+  # Inject ignored artifacts so the archive exercises chezmoi's own filters.
+  mkdir -p "$PUBLIC_SOURCE/dot_local/bin/__pycache__"
+  : >"$PUBLIC_SOURCE/dot_local/bin/__pycache__/portability.pyc"
+
   override=$(jq -cn \
     --arg os "$platform" \
     --arg arch "$architecture" \
@@ -1853,6 +1893,7 @@ render_platform() {
 
   mkdir -p "$rendered"
   tar -xf "$archive" -C "$rendered"
+  [[ ! -e "$rendered/.local/bin/__pycache__" ]] || fail "$platform render includes Python caches"
   for source_only in README.md docs packages research scripts tests; do
     [[ ! -e "$rendered/$source_only" ]] || fail "source-only path leaked into $platform home: $source_only"
   done
@@ -2026,7 +2067,8 @@ check_fedora_pi_install_contract
 check_neovim_contract
 check_shell_contract
 check_agent_contract
-check_herdr_contract
+check_machine_local_rendering
+check_terminal_host_contract
 check_pi_lsp_runtime_contract
 check_documentation_contract
 check_ci_contract

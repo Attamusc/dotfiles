@@ -57,8 +57,9 @@ version/pin-match claim is possible within this allowlist.
 `docs/pi-workflows.md` separates source pin, reconciliation and fresh-process
 activation. See the README for standalone Pi installation and the Fedora
 release pin.
-ADR-0006/0007 require Herdr alone and its managed integration, not a generated
-file or executable-presence heuristic. ADR-0008's initial TS-only slice is
+ADR-0009 makes Rex primary on macOS and retains the Herdr bootstrap path.
+ADR-0007 requires the managed Pi integration in Herdr, not a generated file or
+executable-presence heuristic. ADR-0008's initial TS-only slice is
 historical; current README describes Rust/Ruby, still optional.
 
 ## Input, filesystem and privacy boundary

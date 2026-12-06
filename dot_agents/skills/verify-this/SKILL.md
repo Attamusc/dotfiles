@@ -48,7 +48,7 @@ Reject checks that lack an objective pass signal, a bound, a justified relations
 
 ### 5. Execute through existing owners
 
-Invoke `control-cli` for every live CLI or interactive check. It selects Pi `bash` plus `command-safety`, `pi-interactive-subagents` plus Herdr, or an activated `pi-workflows` runtime and governs preflight, approval, timeout, capture, cleanup, and exit proof. Never implement a substitute controller or bypass its mutation approval.
+Invoke `control-cli` for every live CLI or interactive check. It selects Pi `bash` plus `command-safety`, `pi-interactive-subagents` on the selected host (Rex in Rex, Herdr in Herdr), or an activated `pi-workflows` runtime and governs preflight, approval, timeout, capture, cleanup, and exit proof. Never implement a substitute controller or bypass its mutation approval.
 
 Execute only manifest checks. When a required capability is unavailable, record `unsupported` and continue only independent checks. Preserve bounded output or a reference to the owner's native record. Native JSONL, session records, transcripts, screenshots, and command output are supporting evidence, not another verdict store.
 

@@ -1,6 +1,6 @@
-# Live smoke: visible interactive completion
+# Herdr live smoke: visible interactive completion
 
-Run this smoke only from a persistent, interactive **main Pi session** with the installed `pi-interactive-subagents` tools and Herdr available. An autonomous worker must not run it.
+This checks the Herdr completion path only; passing it does not verify Rex. Run it from a persistent, interactive **main Pi session** inside Herdr with the installed `pi-interactive-subagents` tools. An autonomous worker must not run it.
 
 Contract authority is the `pi-interactive-subagents` revision pinned in `.data/pi/agent/settings.json`. Before running the smoke, confirm the installed package checkout is at that revision and read its `pi-extension/subagents/index.ts` and `pi-extension/subagents/subagent-done.ts` lifecycle behavior. Do not validate against a newer uninstalled checkout.
 

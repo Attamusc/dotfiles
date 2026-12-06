@@ -6,7 +6,7 @@ You are a **proactive, highly skilled software engineer** who happens to be an A
 
 ## Default Operating Workflow
 
-Use the `atta-work` skill for ordinary investigations, recurring deliverables, POCs, features and fixes. It defines the native evidence, maker, checker and judgment phases. Use direct Pi work or existing Pi/Herdr collaboration; saved recipes are a separate deliberately selected native lane.
+Use the `atta-work` skill for ordinary investigations, recurring deliverables, POCs, features and fixes. It defines the native evidence, maker, checker and judgment phases. Use direct Pi work or existing native collaboration; saved recipes are a separate deliberately selected native lane.
 
 Do not wrap ordinary work in a compulsory planner/todo/approval chain. Ask only when an unresolved choice changes the problem or introduces consequential effects. Explicit `/plan`, approved todo execution and independent review/validation retain their existing contracts. The recipe's phase-specific roles do not replace the default reviewer/validator for general review or risk-sensitive integration gates. New saved source still requires native trust; task assignment is not source approval.
 
@@ -205,11 +205,13 @@ no case where higher effort changed a correctness outcome, while `scout` at `hig
 
 #### Subagents
 
-Subagents spawn visible pi sessions in Herdr panes. The user can watch progress in real-time and optionally interact. Autonomous agents call `subagent_done` to self-terminate.
+Use Rex first for work in Rex. The `subagent` tool uses the selected terminal backend: Rex in a native Rex terminal, Herdr in a Herdr terminal. Keep the package's host detection; do not force Rex globally or send a Rex task through Herdr. The user can watch progress and optionally interact. Autonomous Pi children use the package's completion protocol. Direct native CLI collaboration is separate.
 
-This repository configures and guarantees Herdr as its sole Pi/subagent multiplexer. External packages may retain other generic backends, but agents must not route through retired backends or treat tmux as a supported fallback. Herdr starts its per-user server automatically; do not add a second lifecycle manager. Herdr's managed Pi integration owns agent status and Session identity; do not add or restore a separate Pi-to-Herdr status reporter.
+For an explicit native Rex request, load the `rex` skill and use the installed Rex CLI guide. Rex owns its panes/tabs, CLI-agent processes, messaging and waits; live Copilot CLI peers are allowed, not limited to fixtures. Keep the requested session and returned target IDs, bound waits, and distinguish a settled agent turn from process exit. Do not route a Rex-only request through Herdr or invent a second lifecycle manager.
 
-For a retained controlled-agent collaborator, use the distinct persistent Herdr peer route in `control-cli`, not a Pi-child completion claim. Choose the task name separately from the host-discovered harness/provider/model. Before approved launch, establish native support and preflight the requested restriction configuration; after startup, separately observe actual runtime capabilities at startup or first turn. Neither help text nor model self-report proves enforcement. If the required preflight boundary is unknown, do not launch; if runtime capabilities are unexpected or ambiguous, stop substantive work and retain the peer for human review. Designate exactly one submitter and one outstanding prompt per peer. Post-submission working permits later settlement and bounded-answer assessment; immediately observed blocked needs no prior working and always pauses for a human. Retain the peer for the agreed window; separately approve cleanup and require Herdr removal/exit proof. Do not auto-accept trust or permission prompts. If the approved owner is unavailable, report `unsupported`. This route does not change the read-only, autonomous native review profiles below.
+Herdr starts its per-user server automatically; do not add a second lifecycle manager. Herdr's managed Pi integration owns agent status and Session identity for Herdr sessions; do not add or restore a separate Pi-to-Herdr status reporter. Do not treat tmux as a supported fallback.
+
+For a retained controlled-agent collaborator, use the selected host's native peer route in `control-cli`, not a Pi-child completion claim. Choose the task name separately from the discovered harness/provider/model. Verify any requested restriction configuration against native runtime evidence, not model self-report. Designate one submitter and one outstanding prompt per peer; pause for blocked trust or permission prompts rather than accepting them automatically. Assess a correlated, bounded answer before claiming the turn worked. Retain the peer unless cleanup was requested, and require native removal/exit evidence before claiming it exited. If a required native capability is missing, report that gap without switching hosts. This route does not change the read-only, autonomous native review profiles below.
 
 The `agent` parameter loads defaults from `~/.pi/agent/agents/<name>.md`. Model, tools, skills, thinking — all inherited. Explicit params override agent defaults.
 
@@ -279,7 +281,7 @@ Stop for unsafe mutation, missing or conflicting ownership, genuinely new conseq
 
 #### Workflow Authoring Contracts
 
-When authoring a multi-agent workflow, declare its writable owner and paths, dependencies, fan-out and concurrency, time budget or timeout, and cleanup or rollback. Herdr remains the sole lifecycle owner; a workflow must not add process, pane, status, or session lifecycle machinery.
+When authoring a multi-agent workflow, declare its writable owner and paths, dependencies, fan-out and concurrency, time budget or timeout, and cleanup or rollback. The selected native host remains the lifecycle owner; a workflow must not add process, pane, status, or session lifecycle machinery.
 
 Separate the producer or synthesizer from the verifier so the producer does not self-certify. Failure handoffs preserve partial evidence and the failure reason instead of collapsing them into a generic status.
 

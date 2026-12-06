@@ -26,7 +26,7 @@ Each Phase 1 capability has one owner:
 | Impact and rollback-scope analysis | `blast-radius` |
 | Live CLI adapter selection, approval protocol, and cleanup proof | `control-cli` |
 
-The skills do not replace existing owners. Pi tools govern ordinary command execution, and `command-safety` mechanically enforces its recognized destructive-command classes. `pi-interactive-subagents` and Herdr govern visible child execution and lifecycle; Herdr remains the sole supported Pi/subagent multiplexer. `control-cli` adds no pane manager, PTY runtime, process supervisor, status reporter, session store, transcript store, or service wrapper. Missing capabilities are reported as `unsupported`; they do not trigger a tmux, process-control, or service fallback.
+The skills do not replace existing owners. Pi tools govern ordinary command execution, and `command-safety` mechanically enforces its recognized destructive-command classes. `pi-interactive-subagents` and the selected terminal host govern visible child execution and lifecycle: use Rex first in Rex and Herdr in Herdr. `control-cli` adds no pane manager, PTY runtime, process supervisor, status reporter, session store, transcript store, or service wrapper. Missing capabilities are reported as `unsupported`; they do not trigger a tmux, process-control, or service fallback.
 
 ## Project definitions and maintenance
 

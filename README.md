@@ -17,9 +17,11 @@ Other Linux distributions, older Fedora releases, Windows bootstrap,
 Codespaces, and Linuxbrew are unsupported. Bootstrap stops before applying
 files on an unsupported platform.
 
-Herdr is the sole configured Pi/subagent multiplexer. See
-[ADR-0006](docs/adr/0006-herdr-is-the-sole-supported-multiplexer.md).
-tmux remains available as an interactive terminal tool, not an agent fallback.
+Use Rex first when working in a native Rex terminal on macOS. Pi's pinned
+subagent backend uses Rex there and Herdr in Herdr terminals. Herdr remains the
+shared macOS/Fedora bootstrap path. See
+[ADR-0009](docs/adr/0009-rex-primary-pi-terminal-on-macos.md) for terminal
+ownership. tmux is an interactive terminal tool, not an agent fallback.
 
 ## Before bootstrap
 
@@ -347,10 +349,11 @@ gh auth status --hostname github.com
 if [[ $(uname -s) == Darwin ]]; then command -v pup; fi
 ```
 
-Start Pi inside Herdr, open one child agent in a visible pane, then detach and
-reattach before considering a new host complete. Fedora runtime and SSH
-detach/reattach must be verified on the real machine; the Ubuntu-hosted static
-portability contract check is not a substitute.
+On macOS with Rex, start Pi in a native Rex terminal and open one child agent;
+verify it opens in Rex. For the Herdr bootstrap path, start Pi in Herdr, open a
+child in a visible pane, then detach and reattach. Verify Fedora runtime and
+SSH detach/reattach on the real machine; static portability checks do not test
+terminal lifecycles.
 
 ## Rollback
 

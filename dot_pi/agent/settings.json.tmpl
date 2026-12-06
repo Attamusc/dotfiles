@@ -1,1 +1,10 @@
-{{- includeTemplate "merge-json" (dict "public" ".data/pi/agent/settings.json" "private" ".data-private/pi/agent/settings.json" "sourceDir" .chezmoi.sourceDir) -}}
+{{- $settings := includeTemplate "merge-json" (dict "public" ".data/pi/agent/settings.json" "private" ".data-private/pi/agent/settings.json" "sourceDir" .chezmoi.sourceDir) | mustFromJson -}}
+{{- $_ := unset $settings "lastChangelogVersion" -}}
+{{- $path := joinPath .chezmoi.destDir ".pi/agent/settings.json" -}}
+{{- if stat $path -}}
+  {{- $current := include $path | mustFromJson -}}
+  {{- if hasKey $current "lastChangelogVersion" -}}
+    {{- $_ := set $settings "lastChangelogVersion" $current.lastChangelogVersion -}}
+  {{- end -}}
+{{- end -}}
+{{ $settings | toPrettyJson }}
