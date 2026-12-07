@@ -1182,7 +1182,7 @@ mcp=json.loads(pathlib.Path(sys.argv[2]).read_text())
 opencode=json.loads(pathlib.Path(sys.argv[3]).read_text())
 expected_packages=[
     "git:github.com/HazAT/glimpse",
-    "git:github.com/Attamusc/pi-interactive-subagents@e4b1df6f4c32deb50aa069b6b5462108b8ea46a1",
+    "git:github.com/Attamusc/pi-interactive-subagents@2383cd83fa01f8ea8bf40f182736201c9163b543",
     "git:github.com/HazAT/pi-autoresearch",
     "git:github.com/carderne/pi-nvim",
     "git:github.com/Attamusc/pi-television@c3826bc268e05a1045e1d2339fc5a0cd3fd17a7e",
