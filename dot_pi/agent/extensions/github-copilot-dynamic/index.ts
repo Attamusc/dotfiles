@@ -1,9 +1,9 @@
 /**
  * github-copilot-dynamic — Dynamic model discovery for GitHub Copilot.
  *
- * Fetches the live /models list from the Copilot API at pi startup and
- * replaces the static github-copilot provider model list with whatever
- * GitHub actually serves for this account (including subscription-gated
+ * Refreshes the live Copilot /models list in the background after a session
+ * starts. Pi uses its built-in list while discovery is pending, then shows
+ * the models GitHub actually serves for this account (including subscription-gated
  * and feature-flagged models not in pi-ai's static models.generated.js).
  *
  * Failure modes (all silent — static models remain):
@@ -34,6 +34,7 @@ const COPILOT_HEADERS: Record<string, string> = {
 };
 
 const TAG = "[github-copilot-dynamic]";
+const DISCOVERY_TIMEOUT_MS = 5_000;
 
 // Vendored from pi-ai. These lived at `@earendil-works/pi-ai/oauth` until 0.82.1 moved
 // them behind the package exports map, where no public subpath reaches them. The logic
@@ -58,10 +59,11 @@ function getGitHubCopilotBaseUrl(token: string, enterpriseDomain?: string): stri
  * refreshes on its own schedule; writing from here would race it. This token is used for
  * the /models call and discarded.
  */
-async function mintCopilotJwt(refreshToken: string, enterpriseDomain?: string): Promise<string | null> {
+async function mintCopilotJwt(refreshToken: string, enterpriseDomain: string | undefined, signal: AbortSignal): Promise<string | null> {
   const domain = enterpriseDomain || "github.com";
   try {
     const response = await fetch(`https://api.${domain}/copilot_internal/v2/token`, {
+      signal,
       headers: {
         Accept: "application/json",
         Authorization: `Bearer ${refreshToken}`,
@@ -76,7 +78,7 @@ async function mintCopilotJwt(refreshToken: string, enterpriseDomain?: string): 
     const token = (raw as { token?: unknown })?.token;
     return typeof token === "string" ? token : null;
   } catch (err: unknown) {
-    console.error(`${TAG} token mint failed: ${err instanceof Error ? err.message : String(err)}`);
+    if (!signal.aborted) console.error(`${TAG} token mint failed: ${err instanceof Error ? err.message : String(err)}`);
     return null;
   }
 }
@@ -113,7 +115,7 @@ interface RawModel {
   };
 }
 
-async function readCopilotAuth(): Promise<CopilotAuth | null> {
+async function readCopilotAuth(signal: AbortSignal): Promise<CopilotAuth | null> {
   const authPath = join(homedir(), ".pi", "agent", "auth.json");
 
   let raw: string;
@@ -149,7 +151,8 @@ async function readCopilotAuth(): Promise<CopilotAuth | null> {
 
   // JWT expired. Mint a fresh one rather than skipping discovery, otherwise whether the
   // dynamic model list appears depends on how recently pi last ran.
-  const minted = await mintCopilotJwt(entry.refresh, entry.enterpriseUrl);
+  const minted = await mintCopilotJwt(entry.refresh, entry.enterpriseUrl, signal);
+  if (signal.aborted) return null;
   if (!minted) {
     console.error(`${TAG} could not mint a Copilot JWT, using pi's built-in model list this run`);
     return null;
@@ -161,10 +164,11 @@ async function readCopilotAuth(): Promise<CopilotAuth | null> {
   };
 }
 
-async function fetchModels(auth: CopilotAuth): Promise<RawModel[] | null> {
+async function fetchModels(auth: CopilotAuth, signal: AbortSignal): Promise<RawModel[] | null> {
   let response: Response;
   try {
     response = await fetch(`${auth.baseUrl}/models`, {
+      signal,
       headers: {
         Authorization: `Bearer ${auth.jwt}`,
         Accept: "application/json",
@@ -172,10 +176,11 @@ async function fetchModels(auth: CopilotAuth): Promise<RawModel[] | null> {
       },
     });
   } catch (err: unknown) {
-    console.error(`${TAG} /models fetch failed: ${err instanceof Error ? err.message : String(err)}`);
+    if (!signal.aborted) console.error(`${TAG} /models fetch failed: ${err instanceof Error ? err.message : String(err)}`);
     return null;
   }
 
+  if (signal.aborted) return null;
   if (!response.ok) {
     console.error(`${TAG} /models returned HTTP ${response.status}, skipping dynamic discovery`);
     return null;
@@ -185,7 +190,7 @@ async function fetchModels(auth: CopilotAuth): Promise<RawModel[] | null> {
   try {
     body = await response.json();
   } catch {
-    console.error(`${TAG} /models response is not valid JSON, skipping dynamic discovery`);
+    if (!signal.aborted) console.error(`${TAG} /models response is not valid JSON, skipping dynamic discovery`);
     return null;
   }
 
@@ -223,13 +228,14 @@ function toPiModel(raw: RawModel) {
   };
 }
 
-export default async function (pi: ExtensionAPI) {
+async function refreshCatalog(pi: ExtensionAPI, signal: AbortSignal): Promise<void> {
   try {
-    const auth = await readCopilotAuth();
-    if (!auth) return;
+    if (signal.aborted) return;
+    const auth = await readCopilotAuth(signal);
+    if (!auth || signal.aborted) return;
 
-    const rawModels = await fetchModels(auth);
-    if (!rawModels) return;
+    const rawModels = await fetchModels(auth, signal);
+    if (!rawModels || signal.aborted) return;
 
     const eligible = rawModels.filter(isModelEligible);
     if (eligible.length === 0) {
@@ -250,6 +256,18 @@ export default async function (pi: ExtensionAPI) {
       models,
     });
   } catch (err: unknown) {
-    console.error(`${TAG} unexpected error: ${err instanceof Error ? err.message : String(err)}`);
+    if (!signal.aborted) console.error(`${TAG} unexpected error: ${err instanceof Error ? err.message : String(err)}`);
   }
+}
+
+export default function (pi: ExtensionAPI) {
+  let discovery: AbortController | undefined;
+  pi.on("session_start", () => {
+    discovery?.abort();
+    if (process.env.PI_OFFLINE === "1") return;
+    discovery = new AbortController();
+    const signal = AbortSignal.any([discovery.signal, AbortSignal.timeout(DISCOVERY_TIMEOUT_MS)]);
+    setImmediate(() => void refreshCatalog(pi, signal));
+  });
+  pi.on("session_shutdown", () => discovery?.abort());
 }
