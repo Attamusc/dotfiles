@@ -1,4 +1,29 @@
 {{- $settings := includeTemplate "merge-json" (dict "public" ".data/pi/agent/settings.json" "private" ".data-private/pi/agent/settings.json" "sourceDir" .chezmoi.sourceDir) | mustFromJson -}}
+{{- if hasKey $settings "packageSourceOverrides" -}}
+  {{- $overrides := get $settings "packageSourceOverrides" -}}
+  {{- if not (kindIs "map" $overrides) -}}
+    {{- fail "packageSourceOverrides must be a map of exact package sources to replacement strings" -}}
+  {{- end -}}
+  {{- $remaining := deepCopy $overrides -}}
+  {{- $packages := list -}}
+  {{- range $source := get $settings "packages" -}}
+    {{- if and (kindIs "string" $source) (hasKey $overrides $source) -}}
+      {{- $replacement := get $overrides $source -}}
+      {{- if not (and (kindIs "string" $replacement) (ne $replacement "")) -}}
+        {{- fail (printf "packageSourceOverrides: replacement for %s must be a nonempty string" $source) -}}
+      {{- end -}}
+      {{- $packages = append $packages $replacement -}}
+      {{- $_ := unset $remaining $source -}}
+    {{- else -}}
+      {{- $packages = append $packages $source -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if len $remaining -}}
+    {{- fail (printf "packageSourceOverrides: no exact package source matched %s" (keys $remaining | sortAlpha | join ", ")) -}}
+  {{- end -}}
+  {{- $_ := set $settings "packages" ($packages | uniq) -}}
+  {{- $_ := unset $settings "packageSourceOverrides" -}}
+{{- end -}}
 {{- $_ := unset $settings "lastChangelogVersion" -}}
 {{- $path := joinPath .chezmoi.destDir ".pi/agent/settings.json" -}}
 {{- if stat $path -}}

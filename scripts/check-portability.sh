@@ -1577,9 +1577,14 @@ check_machine_local_rendering() {
   local settings_template=dot_pi/agent/settings.json.tmpl
   local rendered="$WORK/machine-local"
 
+  local package_pin local_package=./local-packages/pi-workflows-test
+  package_pin=$(jq -er '.packages[] | strings | select(startswith("git:github.com/Attamusc/pi-workflows@"))' \
+    "$PUBLIC_SOURCE/.data/pi/agent/settings.json")
+
   mkdir -p "$rendered" "$(dirname "$target")" "$private/pi/agent" "$private/copilot"
   printf '%s\n' '{"lastChangelogVersion":"9.2.1","theme":"destination-only"}' >"$target"
-  printf '%s\n' '{"lastChangelogVersion":"0.0.1"}' >"$private/pi/agent/settings.json"
+  jq -n --arg old "$package_pin" --arg new "$local_package" \
+    '{lastChangelogVersion:"0.0.1",packageSourceOverrides:{($old):$new}}' >"$private/pi/agent/settings.json"
   printf '%s\n' '{"autoUpdatesChannel":"stable"}' >"$private/copilot/settings.json"
   printf '%s\n' '{"mcpServers":{"pi-only":{"url":"https://pi-only.example.invalid/mcp"}}}' >"$private/pi/agent/mcp-pi-only.json"
   printf '%s\n' '{"mcpServers":{"shared":{"url":"https://shared.example.invalid/mcp"}}}' >"$private/pi/agent/mcp.json"
@@ -1589,6 +1594,9 @@ check_machine_local_rendering() {
   render_source_template darwin arm64 '' '' dot_pi/agent/private_mcp.json.tmpl "$rendered/mcp.json"
   render_source_template darwin arm64 '' '' dot_config/opencode/private_opencode.jsonc.tmpl "$rendered/opencode.json"
   jq -e '.lastChangelogVersion == "9.2.1" and .theme == "system"' "$rendered/settings.json" >/dev/null
+  jq -e --arg old "$package_pin" --arg new "$local_package" --slurpfile public "$PUBLIC_SOURCE/.data/pi/agent/settings.json" \
+    '(has("packageSourceOverrides") | not) and .packages == ($public[0].packages | map(if . == $old then $new else . end))' \
+    "$rendered/settings.json" >/dev/null || fail 'local Pi package must replace the exact public source in place'
   jq -e '.autoUpdatesChannel == "stable" and .model == "gpt-6.2-sol"' "$rendered/copilot.json" >/dev/null
   jq -e '.mcpServers | keys == ["pi-only", "shared"]' "$rendered/mcp.json" >/dev/null
   jq -e '.mcp.servers | keys == ["shared"]' "$rendered/opencode.json" >/dev/null
@@ -1596,7 +1604,15 @@ check_machine_local_rendering() {
   rm -f -- "$target"
   render_source_template darwin arm64 '' '' "$settings_template" "$rendered/settings.json"
   jq -e 'has("lastChangelogVersion") | not' "$rendered/settings.json" >/dev/null
+  printf '%s\n' '{"packageSourceOverrides":{"stale-pin":"./wrong-package"}}' >"$private/pi/agent/settings.json"
+  if render_source_template darwin arm64 '' '' "$settings_template" "$rendered/settings.json" 2>"$rendered/error"; then
+    fail 'stale Pi package replacement unexpectedly rendered'
+  fi
+  grep -Fq 'packageSourceOverrides: no exact package source matched' "$rendered/error" || \
+    fail 'stale Pi package replacement did not report the unmatched source'
   rm -rf -- "$private"
+  render_source_template darwin arm64 '' '' "$settings_template" "$rendered/settings.json"
+  jq -e --arg old "$package_pin" '.packages | index($old) != null' "$rendered/settings.json" >/dev/null
   printf 'ok: machine-local Pi and Copilot rendering\n'
 }
 

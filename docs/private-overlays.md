@@ -24,9 +24,25 @@ value, or leaves it absent on a fresh install.
 }
 ```
 
-Do not retain a local checkout when the same extension is supplied by a public
-Git package; Pi treats the local path and Git URL as different package
-identities and loads both.
+To substitute a machine-local build for a public package, use
+`packageSourceOverrides` in `.data-private/pi/agent/settings.json` instead of
+appending the build to `packages`. Pi treats a local path and a Git URL as
+different package identities and would otherwise load both.
+
+```json
+{
+  "packageSourceOverrides": {
+    "git:github.com/example/pi-package@v1.2.3": "./local-packages/pi-package-dev"
+  }
+}
+```
+
+Each key must match a full source string in the merged `packages` array. The
+replacement takes that entry's place; the override map isn't passed to Pi.
+Relative paths resolve from `~/.pi/agent/`. The local package and its dependencies
+must already exist. When the old pin changes, rendering fails until the override
+is reviewed or removed. Removing it and applying Pi's settings restores the
+managed package selection.
 
 ### Pi model providers
 
