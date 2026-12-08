@@ -10,6 +10,14 @@ The picker uses the dotfiles-managed mise Spin shim, not the Rex server’s `PAT
 
 Checks: `lua tests/rex/test-spin-picker.lua` exercises switch/create/cancel and stale or ambiguous targets; `rex config check dot_config/rex/init.lua` checks Rex's actual configuration parser. A disposable Rex server loaded the action and ran real Spin discovery on a synthetic project tree. A separate disposable check ran the installed `spin go --` through Rex Lua, resolved a path with spaces, created two distinct same-label sessions with shells in that directory, and verified that Lua could handle an empty session inventory.
 
+## Tabs and panes switcher
+
+**Tabs & Panes: Switch…** (`Ctrl+K`, or `Ctrl+B` then `T`) lists one row per local pane across sessions. The subtitle shows the session and tab, and typing filters by those names or the pane title. Pane names use the live terminal title when available and fall back to the running program and directory. Explicit tab names are preserved in the subtitle. Only empty tabs get a separate folder row; sessions and panes on other hosts are excluded. Selecting a pane focuses that exact pane. Escape leaves focus unchanged.
+
+The right side shows only activity symbols: `•••` working, `?` needs input, `✓` done, or `!` error. If a program did not report activity, the picker uses the terminal’s exit status when available; idle shells get no badge. Panes sort individually: needs input and errors first, then completions reported in the last 30 minutes, then working panes. Each group sorts by the newest report; older or untimestamped completions, idle panes and empty tabs retain Rex’s usual order at the bottom. Sort times are the last activity report, not necessarily a state change. The symbols are sampled when the picker opens; Rex’s custom picker does not expose the sidebar’s animated badges.
+
+The action uses Rex’s own picker and checks the selected IDs again before switching. The Lua fixture covers remote filtering, title and status rules, and stale selections. The disposable server test verifies cross-session focus and the exact client switch request; it does not deliver the shortcut or render the palette in the app. To enable it, apply `~/.config/rex/init.lua` and run `rex config reload` on the local server.
+
 ## Project and workspace actions
 
 | Shortcut | Palette action | Effect |

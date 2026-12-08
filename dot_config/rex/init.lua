@@ -175,6 +175,199 @@ local function pick(title, placeholder, items)
   error("Unavailable picker selection", 0)
 end
 
+local function local_panes(window, host_id)
+  local panes, has_other_host = {}, false
+  for _, layer in ipairs(window.layers or {}) do
+    for _, block in ipairs(layer.blocks or {}) do
+      if block.host_id == host_id then
+        panes[#panes + 1] = block
+      else
+        has_other_host = true
+      end
+    end
+  end
+  return panes, has_other_host
+end
+
+local function picker_label(value)
+  if type(value) ~= "string" then return end
+  value = value:gsub("%c", " "):match("^%s*(.-)%s*$")
+  if value ~= "" then return value end
+end
+
+local picker_states = { "blocked", "error", "working", "done" }
+local picker_state_icons = { blocked = "?", error = "!", working = "•••", done = "✓" }
+local picker_recent_seconds = 30 * 60
+local month_offsets = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 }
+
+-- Convert Rex's RFC 3339 timestamps without depending on the server's timezone.
+local function picker_report_time(value)
+  if type(value) ~= "string" then return end
+  local y, m, d, h, min, s, tail = value:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d):(%d%d)(.*)$")
+  if not y then return end
+  y, m, d, h, min, s = tonumber(y), tonumber(m), tonumber(d), tonumber(h), tonumber(min), tonumber(s)
+  local fraction, zone = tail:match("^(%.%d+)(.+)$")
+  zone = zone or tail
+  local offset = 0
+  if zone ~= "Z" then
+    local sign, zh, zm = zone:match("^([+-])(%d%d):(%d%d)$")
+    if not sign then return end
+    offset = (tonumber(zh) * 60 + tonumber(zm)) * 60 * (sign == "+" and 1 or -1)
+  end
+  if not month_offsets[m] then return end
+  local leap = y % 4 == 0 and (y % 100 ~= 0 or y % 400 == 0)
+  local prev = y - 1
+  local floor = math.floor
+  local leaps_before_epoch = floor(1969 / 4) - floor(1969 / 100) + floor(1969 / 400)
+  local days = (y - 1970) * 365 + floor(prev / 4) - floor(prev / 100) + floor(prev / 400) - leaps_before_epoch
+    + month_offsets[m] + d - 1 + (m > 2 and leap and 1 or 0)
+  return days * 86400 + h * 3600 + min * 60 + s + (fraction and tonumber(fraction) or 0) - offset
+end
+
+local function picker_activity_rank(state, updated, now)
+  if state == "blocked" or state == "error" then return 1 end
+  if state == "done" and updated and now - updated <= picker_recent_seconds and updated < now + 1 then return 2 end
+  if state == "working" then return 3 end
+  return 4
+end
+
+local function pane_picker_info(session_id, block, now)
+  local label = picker_label(block.label)
+  if block.creator_name ~= terminal then return label, nil, 4, -math.huge end
+  local function metadata(method)
+    return rex.call("block.method", { session_id = session_id, block_id = block.block_id, method = method })
+  end
+
+  local status = metadata("program_status")
+  local reported = {}
+  for _, record in ipairs(status and status.records or {}) do
+    if picker_state_icons[record.state] then
+      local updated = picker_report_time(record.updated_at) or -math.huge
+      reported[record.state] = math.max(reported[record.state] or -math.huge, updated)
+    end
+  end
+
+  local terminal_title = metadata("title")
+  local title = terminal_title and picker_label(terminal_title.title)
+  if title then
+    local owner = terminal_title.owner and picker_label(terminal_title.owner.name)
+    if owner and (title == "~" or title:match("^~/") or title:match("^/")) then title = owner .. " " .. title end
+  end
+  local process
+  if not title or not next(reported) then
+    process = metadata("process")
+    local exit_code = process and process.last_exit and process.last_exit.exit_code
+    if type(exit_code) == "number" then
+      local state = exit_code == 0 and "done" or "error"
+      reported[state] = reported[state] or -math.huge
+    end
+  end
+  if not title then
+    local fg = process and process.foreground
+    local name, cwd = fg and picker_label(fg.name), fg and picker_label(fg.cwd)
+    if cwd and type(process.home) == "string" then
+      local home = process.home
+      if cwd == home then cwd = "~"
+      elseif cwd:sub(1, #home + 1) == home .. "/" then cwd = "~" .. cwd:sub(#home + 1) end
+    end
+    title = name and cwd and (name .. " " .. cwd) or name or cwd
+  end
+  local state, rank, updated = nil, 4, -math.huge
+  for _, known in ipairs(picker_states) do
+    local time = reported[known]
+    if time then
+      local priority = picker_activity_rank(known, time, now)
+      if not state or priority < rank or (priority == rank and time > updated) then
+        state, rank, updated = known, priority, time
+      end
+    end
+  end
+  return title or label, state, rank, updated
+end
+
+rex.action{
+  name = "tabs_panes_picker",
+  title = "Tabs & Panes: Switch…",
+  description = "Find a pane or empty tab across sessions on this machine",
+  run = function(ctx)
+    require_local_client(ctx)
+    local host_id = call("server.status", {}).host_id
+    if not host_id or host_id == "" then error("Could not identify this Rex host", 0) end
+
+    local rows, targets, now = {}, {}, os.time()
+    local function add(item, session_id, window_id, block_id, rank, updated)
+      if #rows >= 2000 then error("Tabs & Panes exceeds Rex's 2,000-entry picker limit", 0) end
+      rows[#rows + 1] = { item = item, rank = rank or 4, updated = rank and rank < 4 and updated or -math.huge,
+        index = #rows + 1 }
+      targets[item.id] = { session_id = session_id, window_id = window_id, block_id = block_id }
+    end
+
+    for _, session in ipairs(call("session.list", {}).sessions) do
+      local view = call("session.view", { session_id = session.session_id })
+      local session_name = picker_label(view.label) or picker_label(session.label) or session.session_id
+      for index, window in ipairs(view.windows or {}) do
+        local panes, has_other_host = local_panes(window, host_id)
+        local tab = picker_label(window.label)
+        if tab == "Window " .. window.window_id:sub(-8) then tab = nil end
+        if #panes == 0 then
+          if not has_other_host then
+            add({ id = window.window_id, title = tab or "Tab " .. index, subtitle = session_name, icon = "folder" },
+              session.session_id, window.window_id)
+          end
+        else
+          local info, focused_title = {}, nil
+          for pane_index, block in ipairs(panes) do
+            local title, state, rank, updated = pane_picker_info(session.session_id, block, now)
+            title = title or "Pane " .. pane_index
+            info[pane_index] = { title = title, state = state, rank = rank, updated = updated }
+            if block.block_id == window.focused_block_id then focused_title = title end
+          end
+          local path = session_name .. " / " .. (tab or focused_title or info[1].title)
+          for pane_index, block in ipairs(panes) do
+            local pane = info[pane_index]
+            add({ id = block.block_id, title = pane.title, subtitle = path,
+              detail = picker_state_icons[pane.state], icon = "terminal" },
+              session.session_id, window.window_id, block.block_id, pane.rank, pane.updated)
+          end
+        end
+      end
+    end
+
+    table.sort(rows, function(a, b)
+      if a.rank ~= b.rank then return a.rank < b.rank end
+      if a.updated ~= b.updated then return a.updated > b.updated end
+      return a.index < b.index
+    end)
+    local items = {}
+    for _, row in ipairs(rows) do items[#items + 1] = row.item end
+    local item = pick("Tabs & Panes", "Filter by pane, tab, or session name", items)
+    if not item then return end
+    local target = targets[item.id]
+    local view = call("session.view", { session_id = target.session_id })
+    for _, window in ipairs(view.windows or {}) do
+      if window.window_id == target.window_id then
+        local panes, has_other_host = local_panes(window, host_id)
+        if target.block_id then
+          local found = false
+          for _, block in ipairs(panes) do
+            if block.block_id == target.block_id then found = true; break end
+          end
+          if not found then break end
+          call("session.focus_block", { session_id = target.session_id, block_id = target.block_id })
+        else
+          if #panes > 0 or has_other_host then break end
+          call("session.focus_window", { session_id = target.session_id, window_id = target.window_id })
+        end
+        rex.client.queue("session.select", { session_id = target.session_id, window_id = target.window_id })
+        return
+      end
+    end
+    error("That tab or pane is no longer available on this machine", 0)
+  end,
+}
+rex.bind("ctrl+b>t", "tabs_panes_picker")
+rex.bind("ctrl+k", "tabs_panes_picker")
+
 local function foreground(session, block)
   local result = rex.call("block.method", { session_id = session, block_id = block, method = "process" })
   return result and result.foreground

@@ -82,6 +82,7 @@ local titles = {
   jj_workspace_picker = {'jj'},
   project_picker = {'Projects'},
   workspace_start = {'Checkout', 'Layout'},
+  tabs_panes_picker = {'Tabs & Panes'},
 }
 local action_name
 rex.ui.pick = function(spec)
@@ -105,9 +106,13 @@ rex.action = function(spec)
     ctx.client_id = 'fixture'
     action_name = spec.name
     if rex.args.remote then ctx.server = 'fixture-remote' end
+    if spec.name == 'tabs_panes_picker' then
+      -- Model the app's server-wide bootstrap; rex do attaches only to its target session.
+      assert(rex.call('session.attach_all', { event_scope = 'session' }))
+    end
     original(ctx)
     local selection = selections[1]
-    if spec.name == 'pi_new_tab' then return selection end
+    if spec.name == 'pi_new_tab' or spec.name == 'tabs_panes_picker' then return selection or false end
     return selection and selection.session_id or false
   end
   register(spec)
@@ -166,8 +171,29 @@ end
             sid = shell_session("starting shell", primary)
             nested_sid = shell_session("nested shell", nested)
             time.sleep(0.3)
-            for name in ("jj_workspace_picker", "project_picker", "workspace_start", "pi_new_tab"):
+            for name in ("jj_workspace_picker", "project_picker", "workspace_start", "pi_new_tab", "tabs_panes_picker"):
                 assert "from a local Rex session" in action(sid, name, remote=True, ok=False)
+            first = inspect(nested_sid)["windows"][0]
+            switch = obj("window", "new", "Switcher fixture", "-s", nested_sid, "--json")
+            switch_tab, switch_pane = switch["window_id"], switch["block_ids"][0]
+            cli("focus", "-s", nested_sid, switch_tab)
+            assert action(sid, "tabs_panes_picker") is False
+            assert inspect(nested_sid)["active_window_id"] == switch_tab
+            pane = obj("split", "-s", nested_sid, "-b", first["focused_block_id"], "--json")["block_ids"][0]
+            assert action(sid, "tabs_panes_picker", first["focused_block_id"]) == {
+                "session_id": nested_sid, "window_id": first["window_id"],
+            }
+            picked = inspect(nested_sid)
+            assert picked["active_window_id"] == first["window_id"]
+            assert next(w for w in picked["windows"] if w["window_id"] == first["window_id"])["focused_block_id"] == first["focused_block_id"]
+            cli("block", "close", "-s", nested_sid, pane)
+            assert "expected picker row missing" in action(sid, "tabs_panes_picker", switch_tab, ok=False)
+            assert action(sid, "tabs_panes_picker", switch_pane) == {
+                "session_id": nested_sid, "window_id": switch_tab,
+            }
+            assert inspect(nested_sid)["active_window_id"] == switch_tab
+            cli("window", "close", "-s", nested_sid, switch_tab)
+            print("PASS: the picker focuses exact panes across sessions without duplicate tab rows.")
             assert action(sid, "jj_workspace_picker") is False
             assert len(inspect(sid)["windows"]) == 1
             assert j(primary, "--ignore-working-copy", "op", "log", "-n1", "-T", "id", "--no-graph") == original_op
