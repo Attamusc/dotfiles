@@ -32,23 +32,22 @@ An execution success without a valid completed task outcome remains partial.
 Ordinary investigation may finish with useful evidence and human next checks;
 optional follow-up ideas do not make that outcome incomplete.
 
-## Council pilot: direct review, not a saved recipe
+## Council: direct review, not a saved recipe
 
-`council this` requests one read-only review round from GPT Sol, Claude Opus,
-and Gemini Neon over the same frozen evidence. `council this with 9.5` makes
-9.5 a per-seat floor, not an average. Missing seats or evidence cannot pass;
-failed checks and material findings block independently of scores. The
-[Council skill](../dot_pi/agent/skills/council/SKILL.md) uses visible Rex
-subagents with a five-minute deadline per seat. The local gate checks native
-receipts against the exact brief, model and frozen files. Reviewers can inspect
-caller-supplied frozen files, but cannot run tools against the live checkout.
-All three seats are required unless the caller explicitly names one as
-non-blocking before dispatch; that seat contributes only feedback, not a score.
-Plain Council requests stop after one read-only round. `continue until council
-approves at 9` opts into targeted local fixes and fresh reviews in the same
-task, capped at three total rounds with a 9/10 floor for each required seat.
-A cap, missing required seat, or lack of concrete next work is not approval.
-Council doesn't change ordinary review or add a saved workflow to trust.
+`council this` requests one read-only round with GPT Sol, Claude Opus, and
+Gemini Neon. The [Council skill](../dot_pi/agent/skills/council/SKILL.md) uses
+visible Rex subagents with a five-minute deadline per seat. They get the same
+brief and can read attached frozen files, not the live checkout. The parent
+checks the native receipts and verifies findings as they arrive. A missing
+required seat makes the panel partial; it doesn't erase other findings.
+
+Council reports per-seat scores for code review or on request. `council this
+with 9.5` also reports whether every required seat reached 9.5, separately from
+the evidence-based recommendation. An explicit fix-and-recheck request lets
+the parent fix confirmed issues and rerun the affected checks. Reconvene the
+full panel only if the decision could change, at most three full rounds in all.
+An unmet floor is reported, not chased. Council doesn't replace required
+checks or approval and doesn't authorize PR edits or deployment.
 
 ## Security and runtime boundary
 
