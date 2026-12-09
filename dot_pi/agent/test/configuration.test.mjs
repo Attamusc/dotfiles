@@ -77,7 +77,8 @@ function parseAgent(file) {
   const model = frontmatter.match(/^model:\s*(\S+)$/m)?.[1];
   const thinking = frontmatter.match(/^thinking:\s*(\S+)$/m)?.[1];
   const runner = frontmatter.match(/^runner:\s*(\S+)$/m)?.[1] ?? "pi";
-  return { file, body, tools, model, thinking, runner };
+  const permissionPolicy = frontmatter.match(/^permission-policy:\s*(\S+)$/m)?.[1];
+  return { file, body, tools, model, thinking, runner, permissionPolicy };
 }
 
 test("dynamic Copilot models use their advertised endpoint", () => {
@@ -234,12 +235,12 @@ test("todo workflow wires blockers before tickets become agent-ready", () => {
   assert.doesNotMatch(implementation, /`\/(?:tdd|code-review)`/);
 });
 
-test("all agents declare explicit effort", () => {
-  // Effort inherited from defaultThinkingLevel moves whenever the orchestrator is
-  // retuned. That is how scout ended up doing retrieval at `high` without anyone
-  // choosing it. Per-seat effort is a measured decision; record it at the seat.
-  const inherited = agentFiles.filter((name) => parseAgent(name).thinking === undefined);
-  assert.deepEqual(inherited, []);
+test("agents declare effort unless the delegated harness owns it", () => {
+  // Pi's defaultThinkingLevel changes with the orchestrator. Do not let that
+  // silently retune agents unless the profile explicitly delegates to a harness.
+  const inherited = agentFiles.map(parseAgent).filter(({ runner, permissionPolicy, thinking }) =>
+    thinking === undefined && !(permissionPolicy === "harness" && ["claude", "agy"].includes(runner)));
+  assert.deepEqual(inherited.map(({ file }) => file), []);
 });
 
 test("fleet routes GPT producers to independent Claude reviewers", () => {

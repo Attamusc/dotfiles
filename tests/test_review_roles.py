@@ -24,9 +24,10 @@ class ReviewRoles(unittest.TestCase):
             target = self.source / '.data-private/pi/agent/review-runner.json'
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(json.dumps(selector))
+        filename = f'private_{role}.md.tmpl' if role in ('reviewer', 'validator') else f'{role}.md.tmpl'
         return subprocess.run([
             'chezmoi', '--source', str(self.source), '--config', str(self.config),
-            'execute-template', '--file', str(ROOT / f'dot_pi/agent/agents/{role}.md.tmpl'),
+            'execute-template', '--file', str(ROOT / 'dot_pi/agent/agents' / filename),
         ], text=True, capture_output=True)
 
     def test_public_pi_default(self):
@@ -62,9 +63,27 @@ class ReviewRoles(unittest.TestCase):
                     self.assertIn('skills: verify-integration', text)
                     self.assertIn('Source of truth wins', text)
 
+    def test_harness_permissions_apply_only_to_reviewer(self):
+        restricted = self.render('validator', {'runner': 'claude'})
+        selector = {'runner': 'claude', 'reviewerPermissions': 'harness'}
+        reviewer = self.render('reviewer', selector)
+        validator = self.render('validator', selector)
+        for result in (restricted, reviewer, validator):
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(validator.stdout, restricted.stdout)
+        for field in ('runner: claude', 'model: opus', 'permission-policy: harness',
+                      'auto-exit: true', 'interactive: false', 'task guidance', '## Review Rubric'):
+            self.assertIn(field, reviewer.stdout)
+        for field in ('thinking:', 'workspace-trust:', 'permission-mode:', 'native-tools:',
+                      'native-allow:', 'native-deny:', '\nmcp:'):
+            self.assertNotIn(field, reviewer.stdout)
+
     def test_invalid_selector_fails_closed(self):
         for value in ({'runner': 'other'}, {}, {'runner': None}, {'runner': False},
-                      {'runner': 'claude', 'unexpected': True}, []):
+                      {'runner': 'claude', 'unexpected': True},
+                      {'runner': 'pi', 'reviewerPermissions': 'harness'},
+                      {'runner': 'claude', 'reviewerPermissions': True},
+                      {'runner': 'claude', 'reviewerPermissions': 'other'}, []):
             with self.subTest(value=value):
                 result = self.render('reviewer', value)
                 self.assertNotEqual(result.returncode, 0)

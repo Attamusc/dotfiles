@@ -1,5 +1,6 @@
-{{- if eq (includeTemplate "review-runner" .) "claude" -}}
-{{ includeTemplate "review-native-header" (dict "name" "reviewer" "description" "Evidence-only code review for quality, security, and correctness") }}
+{{- $review := includeTemplate "review-runner" . | mustFromJson -}}
+{{- if eq $review.runner "claude" -}}
+{{ includeTemplate "review-native-header" (dict "name" "reviewer" "description" "Evidence-only code review for quality, security, and correctness" "permissions" (get $review "reviewerPermissions")) }}
 Review the code, do not fix it or redesign the approach. Be direct and specific;
 trace the logic and verify claims against source before flagging a problem.
 Use APPROVED / NEEDS CHANGES, a short summary, and prioritized findings with

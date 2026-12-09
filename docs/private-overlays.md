@@ -84,15 +84,20 @@ names on one machine, create `.data-private/pi/agent/review-runner.json`:
 { "runner": "claude" }
 ```
 
-The object must contain only `runner`, set to `pi` or `claude`. Absent
-configuration means Pi; invalid configuration fails rendering rather than falling back. This selector is
+Set `runner` to `pi` or `claude`. Absent configuration means Pi; invalid
+configuration fails rendering rather than falling back. Optional
+`"reviewerPermissions": "harness"` with `"runner": "claude"` opts only the
+reviewer into Claude's configured permissions and effort. The review-only
+instructions are then guidance, not enforced restrictions. Validator remains
+restricted; use it when the job depends on the read-only tool allowlist. This selector is
 independent of model providers and does not select runners for other roles.
 `workflow-reviewer` always uses Pi with the existing reviewer capabilities and
 provider mapping. The four saved review/synthesis workflows bind that explicit
 role because their host remains Pi-only; do not relax the workflow runner guard.
 
-Native review profiles pin runner version `2.1.325`, model `opus`, and high
-thinking. They are autonomous, noninteractive, existing-trust-only profiles with
+Claude review profiles pin runner version `2.1.325` and model `opus`.
+Without the reviewer opt-in they pin high thinking and use autonomous,
+noninteractive, existing-trust-only profiles with
 `dontAsk` permissions, Read/Glob/Grep tools and allowlist, Bash/Edit/Write/Agent
 denied, and no MCP by default. Validator selects the trusted `verify-integration`
 skill through the existing skill mechanism, applying its methodology within the
