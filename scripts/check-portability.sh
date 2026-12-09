@@ -826,7 +826,7 @@ check_bob_contract() {
   local pi_hook=run_onchange_after_30-setup-pi.sh.tmpl
   local old_hook="$PUBLIC_SOURCE/.chezmoiscripts/run_once_after_20-setup-neovim.sh.tmpl"
   local shell_config="$PUBLIC_SOURCE/dot_config/private_zsh/config/zz-bob.zsh"
-  local bob_config="$PUBLIC_SOURCE/dot_config/bob/config.toml"
+  local bob_config="$PUBLIC_SOURCE/dot_config/bob/config.toml.tmpl"
   local darwin_hook="$WORK/bob-darwin-hook.sh"
   local fedora_hook="$WORK/bob-fedora-hook.sh"
   local installation_surfaces="$WORK/neovim-installation-surfaces"
@@ -840,12 +840,8 @@ check_bob_contract() {
   [[ -f "$PUBLIC_SOURCE/.chezmoiscripts/$pi_hook" ]] || fail "missing Pi setup hook"
   [[ ! -e "$old_hook" ]] || fail "legacy Neovim installation hook remains"
   [[ -f "$shell_config" && -f "$bob_config" ]] || fail "missing Bob configuration"
-  python3 - "$bob_config" <<'PY'
-import pathlib
-import sys
-import tomllib
-assert tomllib.loads(pathlib.Path(sys.argv[1]).read_text()) == {"add_neovim_binary_to_path": False}
-PY
+  grep -Fq '# Bob configuration SHA-256:' "$PUBLIC_SOURCE/$hook" || \
+    fail "Bob hook is not content-addressed to its configuration"
   [[ "${mise_hook#*_after_}" < "${bob_hook#*_after_}" \
     && "${bob_hook#*_after_}" < "${native_pi_hook#*_after_}" \
     && "${native_pi_hook#*_after_}" < "${pi_hook#*_after_}" ]] || \
@@ -1935,6 +1931,15 @@ render_platform() {
   mkdir -p "$rendered"
   tar -xf "$archive" -C "$rendered"
   [[ ! -e "$rendered/.local/bin/__pycache__" ]] || fail "$platform render includes Python caches"
+  python3 - "$rendered/.config/bob/config.toml" "$WORK/home" <<'PY'
+import pathlib
+import sys
+import tomllib
+
+config = tomllib.loads(pathlib.Path(sys.argv[1]).read_text())
+expected = str(pathlib.Path(sys.argv[2]) / ".local/share/bob/nvim-bin")
+assert config == {"add_neovim_binary_to_path": False, "installation_location": expected}, config
+PY
   for source_only in README.md docs packages research scripts tests; do
     [[ ! -e "$rendered/$source_only" ]] || fail "source-only path leaked into $platform home: $source_only"
   done
