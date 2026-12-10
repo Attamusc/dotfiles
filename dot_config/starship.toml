@@ -206,8 +206,9 @@ symbol = " "
 [git_status]
 format = '([\[$all_status$ahead_behind\]]($style))'
 
-# re-enable git_branch as long as we're not in a jj repo
+# Only check for jj when there is a Git branch to display.
 [custom.git_branch]
+require_repo = true
 when = true
 command = "jj root >/dev/null 2>&1 || starship module git_branch"
 description = "Only show git_branch if we're not in a jj repo"

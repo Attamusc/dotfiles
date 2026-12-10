@@ -1039,7 +1039,21 @@ check_darwin_shell_startup() {
       [[ $SSH_AUTH_SOCK == "$HOME/localrc-agent.socket" ]]
     ' || fail "macOS shell startup failed or replaced the localrc SSH agent socket"
 
-  printf 'ok: fresh macOS zsh preserves inherited and localrc SSH agent sockets\n'
+  mkdir -p "$home/bin"
+  cat >"$home/bin/starship" <<'EOF'
+#!/bin/sh
+printf 'export FIXTURE_STARSHIP=path\n'
+EOF
+  chmod +x "$home/bin/starship"
+  cat >>"$home/.localrc" <<'EOF'
+alias starship=fixture_starship
+fixture_starship() { print -r -- 'export FIXTURE_STARSHIP=alias'; }
+EOF
+  env -i HOME="$home" ZDOTDIR="$home" PATH="$home/bin:/usr/bin:/bin" \
+    "$zsh_bin" -dfc 'source "$ZDOTDIR/.zshrc"; [[ $FIXTURE_STARSHIP == alias ]]' || \
+    fail "macOS shell startup ignored the Starship alias from .localrc"
+
+  printf 'ok: fresh macOS zsh preserves SSH agent sockets and the localrc Starship alias\n'
 }
 
 check_fedora_shell_startup() {
@@ -2157,6 +2171,7 @@ check_bob_contract
 check_fedora_pi_install_contract
 check_neovim_contract
 check_shell_contract
+python3 "$ROOT/tests/portability/test-zsh-bob-completion.py"
 check_agent_contract
 check_machine_local_rendering
 check_terminal_host_contract
