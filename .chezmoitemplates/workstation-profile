@@ -1,0 +1,9 @@
+{{- $profile := "work" -}}
+{{- $selector := ".data-private/workstation-profile" -}}
+{{- if stat (joinPath .chezmoi.sourceDir $selector) -}}
+  {{- $profile = include $selector | trim -}}
+  {{- if not (has $profile (list "personal" "work")) -}}
+    {{- fail ".data-private/workstation-profile must contain personal or work" -}}
+  {{- end -}}
+{{- end -}}
+{{- $profile -}}

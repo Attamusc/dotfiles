@@ -1,3 +1,4 @@
+{{- $profile := includeTemplate "workstation-profile" . -}}
 install.sh
 .github
 README.md
@@ -10,12 +11,16 @@ tests/
 **/__pycache__/**
 **/*.pyc
 
-{{ if ne .chezmoi.os "darwin" }}
+{{ if or (ne .chezmoi.os "darwin") (eq $profile "personal") }}
 .agents/skills/dd-apm
 .agents/skills/dd-audit
 .agents/skills/dd-docs
 .agents/skills/dd-pup
 .config/pup
+{{ end }}
+
+{{ if eq $profile "personal" }}
+.copilot/mcp-config.json
 {{ end }}
 
 {{ if ne .chezmoi.os "linux" }}

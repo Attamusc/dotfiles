@@ -1,0 +1,2 @@
+tap "datadog-labs/pack"
+brew "datadog-labs/pack/pup"

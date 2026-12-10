@@ -299,6 +299,7 @@ check_package_manifests() {
   local brew_manifest="$PUBLIC_SOURCE/packages/Brewfile"
   local package_fixtures="$PUBLIC_SOURCE/tests/portability/fixtures/packages"
   local fedora_entries="$WORK/fedora-manifest-entries"
+  local brew_work_manifest="$PUBLIC_SOURCE/packages/Brewfile.work"
   local brew_entries="$WORK/brew-manifest-entries"
   local brew_formulae="$WORK/brew-formulae"
   local brew_casks="$WORK/brew-casks"
@@ -330,9 +331,14 @@ check_package_manifests() {
   diff -u "$sorted" "$brew_formulae" >/dev/null || \
     fail "Brew formula entries must be sorted and unique"
   [[ $(cat "$brew_casks") == copilot-cli ]] || fail "copilot-cli must be the only shared cask"
-  [[ $(awk '$1 == "tap" { print }' "$brew_manifest") == $'tap "anomalyco/tap"\ntap "datadog-labs/pack"' ]] || \
-    fail "macOS taps must match the package contract"
-  { cat "$brew_formulae"; cat "$brew_casks"; } | LC_ALL=C sort >"$brew_entries"
+  [[ $(awk '$1 == "tap" { print }' "$brew_manifest") == 'tap "anomalyco/tap"' ]] || \
+    fail "the shared macOS manifest must tap only OpenCode"
+  [[ $(<"$brew_work_manifest") == $'tap "datadog-labs/pack"\nbrew "datadog-labs/pack/pup"' ]] || \
+    fail "the work-only macOS manifest must contain the Datadog tap and Pup"
+  {
+    cat "$brew_formulae" "$brew_casks"
+    awk '$1 == "brew" { value=$0; sub(/^[^"]*"/, "", value); sub(/"$/, "", value); print value }' "$brew_work_manifest"
+  } | LC_ALL=C sort >"$brew_entries"
 
   cat >"$fedora_commands" <<'EOF'
 bat
@@ -577,7 +583,9 @@ check_bootstrap_contract() {
   local tpm_installer="$WORK/tpm-installer.sh"
   local manifest_backup="$WORK/manifest-backup"
   local bootstrap_files="$WORK/bootstrap-files"
-  local relative_path rendered_hook runtime_file secure_line trust_line datadog_trust_line bundle_line
+  local profile_file="$PUBLIC_SOURCE/.data-private/workstation-profile"
+  local mac_personal="$WORK/mac-packages-personal.sh"
+  local relative_path rendered_hook runtime_file secure_line trust_line datadog_trust_line bundle_line work_bundle_line output
 
   for file in "$guard" "$mac_hook" "$fedora_hook" "$shell_hook" "$tpm_hook"; do
     [[ -f "$hooks/$file" ]] || fail "missing ordered bootstrap hook: $file"
@@ -628,9 +636,10 @@ check_bootstrap_contract() {
   secure_line=$(grep -n 'install -d -m 700 "$trust_dir"' "$hooks/$mac_hook" | cut -d: -f1)
   trust_line=$(grep -n 'trust --tap anomalyco/tap' "$hooks/$mac_hook" | cut -d: -f1)
   datadog_trust_line=$(grep -n 'trust --tap datadog-labs/pack' "$hooks/$mac_hook" | cut -d: -f1)
-  bundle_line=$(grep -n 'bundle --file=' "$hooks/$mac_hook" | cut -d: -f1)
-  (( secure_line < trust_line && trust_line < datadog_trust_line && datadog_trust_line < bundle_line )) || \
-    fail "macOS package hook must secure, trust both taps, then run brew bundle"
+  bundle_line=$(grep -n 'bundle --file=.*/packages/Brewfile"$' "$hooks/$mac_hook" | cut -d: -f1)
+  work_bundle_line=$(grep -n 'bundle --file=.*/packages/Brewfile.work"$' "$hooks/$mac_hook" | cut -d: -f1)
+  (( secure_line < trust_line && trust_line < bundle_line && bundle_line < datadog_trust_line && datadog_trust_line < work_bundle_line )) || \
+    fail "macOS package hook must secure the trust directory and trust each tap before its bundle"
   grep -Fq '# Fedora manifest SHA-256:' "$hooks/$fedora_hook" || \
     fail "Fedora package hook is not content-addressed to its manifest"
   grep -Fq 'sudo dnf install -y' "$hooks/$fedora_hook" || fail "Fedora package hook omits DNF install"
@@ -696,7 +705,32 @@ check_bootstrap_contract() {
   cmp -s "$fedora_before" "$fedora_after" && fail "Fedora manifest changes do not change the run_onchange hook"
   cmp -s "$mac_before" "$other_after" || fail "Fedora manifest changes altered the macOS package hook"
 
-  printf 'ok: native macOS and Fedora bootstrap contract\n'
+  mkdir -p "${profile_file%/*}"
+  printf '%s\n' work >"$profile_file"
+  render_source_template darwin arm64 '' '' ".chezmoiscripts/$mac_hook" "$mac_after"
+  cmp -s "$mac_before" "$mac_after" || fail "explicit work differs from the default profile"
+  printf '%s\n' personal >"$profile_file"
+  render_source_template darwin arm64 '' '' ".chezmoiscripts/$mac_hook" "$mac_personal"
+  bash -n "$mac_personal"
+  grep -Fq 'trust --tap anomalyco/tap' "$mac_personal" || fail "personal macOS lost OpenCode trust"
+  grep -Eq 'bundle --file=.*/packages/Brewfile"$' "$mac_personal" || fail "personal macOS lost the shared bundle"
+  ! grep -Eiq 'datadog|pup|Brewfile\.work' "$mac_personal" || fail "personal macOS rendered the work bundle"
+  cp "$PUBLIC_SOURCE/packages/Brewfile.work" "$manifest_backup"
+  printf '\n# work manifest digest probe\n' >>"$PUBLIC_SOURCE/packages/Brewfile.work"
+  render_source_template darwin arm64 '' '' ".chezmoiscripts/$mac_hook" "$mac_after"
+  cmp -s "$mac_personal" "$mac_after" || fail "work manifest changes altered the personal hook"
+  printf '%s\n' work >"$profile_file"
+  render_source_template darwin arm64 '' '' ".chezmoiscripts/$mac_hook" "$mac_after"
+  cmp -s "$mac_before" "$mac_after" && fail "work manifest changes do not change the work hook"
+  cp "$manifest_backup" "$PUBLIC_SOURCE/packages/Brewfile.work"
+  printf '%s\n' invalid >"$profile_file"
+  if output=$(render_source_template darwin arm64 '' '' ".chezmoiscripts/$mac_hook" "$mac_after" 2>&1); then
+    fail "invalid workstation profile rendered a macOS setup hook"
+  fi
+  grep -Fq 'workstation-profile must contain personal or work' <<<"$output" || fail "invalid profile error is unclear"
+  rm -- "$profile_file"
+
+  printf 'ok: native macOS and Fedora bootstrap and workstation profile contracts\n'
 }
 
 check_mise_contract() {
@@ -1895,10 +1929,13 @@ render_platform() {
   local platform=$1
   local architecture=$2
   local os_release=$3
-  local rendered="$WORK/rendered-$platform"
-  local archive="$WORK/$platform.tar"
+  local profile=${4:-work}
+  local target=$platform
+  if [[ "$profile" == personal ]]; then target="$platform-personal"; fi
+  local rendered="$WORK/rendered-$target"
+  local archive="$WORK/$target.tar"
   local config="$WORK/config/chezmoi.toml"
-  local state="$WORK/state-$platform.boltdb"
+  local state="$WORK/state-$target.boltdb"
   local override source_only private_file
 
   # Inject ignored artifacts so the archive exercises chezmoi's own filters.
@@ -2016,7 +2053,14 @@ PY
   grep -Fq 'Commit: `889ec4b68fa5aab0e867dad71ec3fdf386ae48f3`' \
     "$rendered/.agents/skills/why/UPSTREAM.md" || \
     fail "$platform why skill lost its pinned provenance"
-  if [[ "$platform" == darwin ]]; then
+  if [[ "$profile" == work ]]; then
+    jq -e '(.mcpServers | keys) == ["datadog", "kusto", "workiq"]' \
+      "$rendered/.copilot/mcp-config.json" >/dev/null || fail "$target lost shared work MCP servers"
+  else
+    [[ ! -e "$rendered/.copilot/mcp-config.json" && ! -L "$rendered/.copilot/mcp-config.json" ]] || \
+      fail "$target renders shared work MCP servers"
+  fi
+  if [[ "$platform" == darwin && "$profile" == work ]]; then
     for skill in dd-apm dd-audit dd-docs dd-pup; do
       [[ -f "$rendered/.agents/skills/$skill/SKILL.md" ]] || \
         fail "macOS render is missing Datadog skill: $skill"
@@ -2060,10 +2104,10 @@ PY
         "$private_file") == 600 ]] || \
       fail "$platform rendered private file is not mode 0600: $private_file"
   done
-  printf 'ok: %s public configuration renders without a private overlay\n' "$platform"
-  check_json_files "$rendered" "$platform rendered"
-  check_shell_files "$rendered" "$platform"
-  check_git_config "$rendered" "$platform"
+  printf 'ok: %s public configuration renders\n' "$target"
+  check_json_files "$rendered" "$target rendered"
+  check_shell_files "$rendered" "$target"
+  check_git_config "$rendered" "$target"
 }
 
 check_fedora_pi_install_contract() {
@@ -2124,6 +2168,11 @@ check_merge_json_fixtures
 check_package_manifests
 render_platform darwin arm64 ''
 render_platform linux amd64 fedora
+mkdir -p "$PUBLIC_SOURCE/.data-private"
+printf '%s\n' personal >"$PUBLIC_SOURCE/.data-private/workstation-profile"
+render_platform darwin arm64 '' personal
+render_platform linux amd64 fedora personal
+rm -- "$PUBLIC_SOURCE/.data-private/workstation-profile"
 check_darwin_shell_startup
 check_fedora_shell_startup
 

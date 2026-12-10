@@ -9,6 +9,19 @@ Nothing in `.data-private/`, `.local-skills/`, `~/.gitconfig.local`, or
 `~/.localrc` is synchronized or backed up by this repository. Keep an
 independent encrypted backup when these values are required to rebuild a host.
 
+## Workstation profile
+
+Put `personal` or `work` on one line in `.data-private/workstation-profile`.
+With no selector, `work` retains the existing setup. An invalid value stops
+rendering rather than enabling work integrations.
+
+`personal` keeps the shared packages and leaves the shared Copilot MCP
+configuration (Datadog, Kusto, and WorkIQ) unmanaged. On macOS it also skips
+the Datadog Homebrew tap and trust grant, Pup, and the Datadog configuration and
+skills. The profile does not copy or provision private credentials. Switching
+an existing host to `personal` does not uninstall packages, revoke trust, or
+remove previously applied files; inspect those separately before removing them.
+
 ## Pi settings
 
 Private `packages` and `extensions` append to public arrays in public-first
