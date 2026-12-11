@@ -66,6 +66,37 @@ Direct verification skills remain usable without the package. Workflow JSONL
 and checkpoints provide audit and reconstruction evidence; they do not resume
 work or continue execution across a Pi or host restart.
 
+## Optional Bun startup patch
+
+The [workflow patch](pi-workflows-193c9ed-skip-bun-probe.patch) targets
+`193c9edf7f2104704877588cf40c4460b45c7e48` (SHA-256
+`98f46666b6a3ddda54b185d01c2d2b57a507a726f7433060861f91388ea8c862`). In
+Bun-hosted Pi, it skips launching Pi itself as a candidate for the external Node
+sandbox. PATH ordering, canonical-file checks, the permission handshake and
+sandbox flags stay the same. The patch is inactive and does not change the managed pin.
+
+In a staged Pi 1.8.0 test, both arms used the same local package identity and
+profile, `--offline --no-mcp --no-session`, no outbound network access, and an
+empty todo fixture store. The workflow source differed only by the patch. After
+one excluded warm-up pair, seven alternating pairs took a median of **749 → 558 ms**
+to repaint input and enter resource discovery (7/7 improved). First editor repaint
+alone took **404 → 380 ms** (4/7 improved, ranges overlapped). The registry and
+schemas matched (23 tools, 16 active tools, 28 commands). This does not measure
+resource-discovery completion, authenticated Pi, or the managed profile.
+
+The patched source passed three focused runtime tests and seven sandbox-denial
+tests. The native fixture also preserved the registry after `/reload`. With no
+compatible Node on PATH, the dynamic tool stayed unavailable and saved commands
+remained. The patch applies to the exact pin and produces the tested source
+byte-for-byte.
+
+Before opting in, stage the patched package and its dependencies at a stable
+local path and check the intended workspace for duplicate project package
+entries. Use [exact-source substitution](private-overlays.md#pi-settings)
+instead of adding the local package alongside the Git pin. Removing the override
+restores the managed source on the next settings render. Override and rollback
+were rehearsed in staging; neither was applied to the live profile.
+
 ## Managed workflow disposition
 
 Eleven saved workflows are managed: the original eight plus three Atta recipes.

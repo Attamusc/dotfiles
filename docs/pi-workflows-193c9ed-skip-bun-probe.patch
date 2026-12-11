@@ -1,0 +1,11 @@
+--- a/src/sandbox.ts
++++ b/src/sandbox.ts
+@@ -91,6 +91,7 @@
+ function nodeCandidates(): string[] {
+   const executable = process.platform === "win32" ? "node.exe" : "node";
+-  const candidates = [process.execPath];
++  // The native Bun host cannot satisfy the external Node permission probe.
++  const candidates = process.versions.bun ? [] : [process.execPath];
+   for (const directory of (process.env.PATH ?? "").split(path.delimiter)) {
+     if (directory) candidates.push(path.join(directory, executable));
+   }
