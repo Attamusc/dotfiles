@@ -6,6 +6,7 @@ Inject palette answers and record client actions instead of driving a live app.
 
 import json
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -48,15 +49,28 @@ def main():
             directory.mkdir(parents=True, exist_ok=True)
         env = {
             "HOME": str(home), "PATH": f"{brew}:/usr/bin:/bin:/usr/sbin:/sbin",
-            "SHELL": "/bin/sh", "TERM": "xterm-256color", "GHQ_ROOT": str(projects),
+            "SHELL": "/bin/zsh", "ZDOTDIR": str(home), "TERM": "xterm-256color", "GHQ_ROOT": str(projects),
             "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
         }
         config = home / ".config/chezmoi/chezmoi.toml"
         config.parent.mkdir(parents=True)
         config.write_text(f"sourceDir = {json.dumps(str(dotfiles))}\n")
+        (home / ".zprofile").write_text('export PATH="$ZDOTDIR/login-bin:$PATH"\n')
+        (home / ".zshrc").write_text('''
+export PATH="$ZDOTDIR/.local/bin:$PATH"
+rex_fixture_precmd() {
+    [[ $path[1] == "$PWD/workspace-bin" ]] || export PATH="$PWD/workspace-bin:$PATH"
+}
+precmd_functions+=(rex_fixture_precmd)
+''')
         pi = home / ".local/bin/pi"
         pi.parent.mkdir(parents=True)
-        pi.write_text("#!/bin/sh\nprintf 'fixture-pi-started\\n'\nexec /bin/sleep 60\n")
+        pi_path = home / "pi.path"
+        pi.write_text(f'''#!/bin/sh
+printf '%s\\n' "$PATH" > {shlex.quote(str(pi_path))}
+printf 'fixture-pi-started\\n'
+exec /bin/sleep 60
+''')
         pi.chmod(0o755)
 
         def j(directory, *args):
@@ -67,7 +81,7 @@ def main():
         j(primary, "config", "set", "--repo", "user.email", "rex-fixture@example.invalid")
         j(primary, "workspace", "add", "--name", "secondary", str(secondary))
         for checkout in (other, nested):
-            run(["/usr/bin/git", "init", "-q"], env=env, cwd=checkout)
+            run(["git", "init", "-q"], env=env, cwd=checkout)
         (primary / "pending.txt").write_text("Do not snapshot this by listing workspaces.\n")
         original_op = j(primary, "--ignore-working-copy", "op", "log", "-n1", "-T", "id", "--no-graph")
 
@@ -154,6 +168,35 @@ end
         def shell_session(label, cwd):
             return obj("new", label, "-c", str(cwd), "--json")["session_id"]
 
+        def read_path_receipt(path):
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                try:
+                    value = path.read_text()
+                except FileNotFoundError:
+                    pass
+                else:
+                    if value.endswith("\n"):
+                        return value.rstrip("\n")
+                time.sleep(0.02)
+            raise AssertionError(f"Timed out waiting for a complete PATH receipt: {path.name}")
+
+        def path_at_prompt(session, cwd):
+            state = inspect(session)
+            window = next(w for w in state["windows"] if w["window_id"] == state["active_window_id"])
+            target = ("-s", session, "-b", window["focused_block_id"])
+            output = home / "shell.path"
+            output.unlink(missing_ok=True)
+            cli("send", *target, r'''printf '%s\n' "$PATH" > ''' + shlex.quote(str(output)))
+            cli("send-key", *target, "enter")
+            path = read_path_receipt(output)
+            assert path.split(":")[:3] == [str(cwd / "workspace-bin"), str(pi.parent), str(home / "login-bin")], path
+            return path
+
+        def assert_pi_path(expected):
+            actual = read_path_receipt(pi_path)
+            assert actual == expected, f"Pi PATH differs from the regular shell:\n  Pi: {actual}\n  Shell: {expected}"
+
         assert cli("whoami", "--json", check=False).returncode == 4
         with (root / "server.log").open("wb") as log:
             server = subprocess.Popen([rex, "server", "run", "--listen", endpoint, "--socket-mode", "0600",
@@ -171,6 +214,8 @@ end
             sid = shell_session("starting shell", primary)
             nested_sid = shell_session("nested shell", nested)
             time.sleep(0.3)
+            primary_path = path_at_prompt(sid, primary)
+            nested_path = path_at_prompt(nested_sid, nested)
             for name in ("jj_workspace_picker", "project_picker", "workspace_start", "pi_new_tab", "tabs_panes_picker"):
                 assert "from a local Rex session" in action(sid, name, remote=True, ok=False)
             first = inspect(nested_sid)["windows"][0]
@@ -225,6 +270,7 @@ end
             assert verify_owned()["session_count"] == count
             options = [("shell", 1), ("pi-shell", 2), ("pi-jjui", 2)]
             for preset, expected in options:
+                pi_path.unlink(missing_ok=True)
                 created = action(sid, "workspace_start", str(primary), preset)
                 time.sleep(0.35)
                 blocks = obj("block", "ls", "-s", created, "--json")["blocks"]
@@ -234,6 +280,7 @@ end
                 if preset != "shell":
                     agent = next(b for b in blocks if b["label"] == "Pi")
                     assert "fixture-pi-started" in cli("capture", "-s", created, "-b", agent["block_id"], "--trim").stdout
+                    assert_pi_path(primary_path)
                 if preset == "pi-jjui":
                     review = next(b for b in blocks if b["label"] == "jjui")
                     assert proc(created, review["block_id"])["name"] == "jjui"
@@ -241,6 +288,7 @@ end
 
             before = inspect(nested_sid)
             count = verify_owned()["session_count"]
+            pi_path.unlink(missing_ok=True)
             selection = action(nested_sid, "pi_new_tab")
             after = inspect(nested_sid)
             assert selection == {"session_id": nested_sid, "window_id": after["active_window_id"]}
@@ -252,6 +300,8 @@ end
             output = cli("capture", "-s", nested_sid, "-b", block, "--trim").stdout
             assert "fixture-pi-started" in output
             assert focus_cwd(nested_sid) == str(nested)
+            assert_pi_path(nested_path)
+            print("PASS: both Pi actions match the regular shell's PATH, including login, interactive, and first-prompt setup.")
             print("PASS: Pi starts in the same session and directory; the client action requests the exact new tab ID.")
         finally:
             try:

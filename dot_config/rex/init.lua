@@ -394,6 +394,13 @@ local function shell(dir, command, label)
   return rex.layout.block{ flavor = terminal .. ".shell", label = label, options = options }
 end
 
+local function pi_shell(dir)
+  return rex.layout.block{
+    flavor = terminal .. ".shell", label = "Pi",
+    options = { cwd = dir, command = { tool("pi") }, interactive = true },
+  }
+end
+
 local function create_session(label, window, layout)
   local created = call("session.create", {
     label = short_label(label),
@@ -574,14 +581,14 @@ rex.action{
     if not preset then return end
     local layout = shell(dir)
     if preset.id ~= "shell" then
-      local pi, right = tool("pi"), layout
+      local right = layout
       if preset.id == "pi-jjui" then
         local jj, jjui = tool("jj"), tool("jjui")
         local root = one_path(jj_query(jj, dir, "workspace", "root"))
         if not root or physical(root) ~= dir then error("Pi + jjui needs a jj workspace root", 0) end
         right = shell(dir, { jjui, "--period", "0", dir }, "jjui")
       end
-      layout = rex.layout.horizontal(0.65, shell(dir, { pi }, "Pi"), right)
+      layout = rex.layout.horizontal(0.65, pi_shell(dir), right)
     end
     if physical(dir) ~= dir then error("The checkout directory changed", 0) end
     create_session(basename(dir), preset.title, layout)
@@ -601,7 +608,7 @@ rex.action{
     local tab = call("session.new_window", {
       session_id = ctx.session_id,
       focus = true,
-      layout = shell(dir, { tool("pi") }, "Pi"),
+      layout = pi_shell(dir),
     })
     rex.client.queue("session.select", { session_id = ctx.session_id, window_id = tab.window_id })
   end,
