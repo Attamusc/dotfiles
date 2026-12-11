@@ -694,7 +694,7 @@ custom = []
 
     [hotkeys.app.activate]
     carbonKeyCode = 49
-    carbonModifiers = 256
+    carbonModifiers = 6912
 
     [hotkeys.app.comboMode]
     carbonKeyCode = 111
