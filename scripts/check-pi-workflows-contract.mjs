@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { requireExactCandidate } from "../dot_pi/agent/test/pi-workflows-candidate.mjs";
 import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,7 +26,12 @@ const dependencyRoot = resolve(dirname(tsc), "..");
 const work = mkdtempSync(join(tmpdir(), "pi-workflows-contract-"));
 mkdirSync(join(work, "node_modules"), { recursive: true });
 symlinkSync(resolve(candidate), join(work, "node_modules/pi-workflows"), "dir");
-const workflowPaths = workflows.map(name => join(root, "dot_pi/agent/workflows", `${name}.ts`));
+const workflowPaths = workflows.map(name => {
+  const content = execFileSync("chezmoi", ["--source", root, "cat", join(homedir(), ".pi/agent/workflows", `${name}.ts`)], { cwd: root, encoding: "utf8" });
+  const path = join(work, `${name}.ts`);
+  writeFileSync(path, content);
+  return path;
+});
 writeFileSync(join(work, "tsconfig.json"), JSON.stringify({
   compilerOptions: {
     strict: true, noEmit: true, target: "ES2022", module: "NodeNext", moduleResolution: "NodeNext", skipLibCheck: true, allowImportingTsExtensions: true,

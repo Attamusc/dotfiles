@@ -15,6 +15,11 @@ The five phase roles are `evidence`, `maker`, `checker`, `judge` and `prose-chec
 The existing specialist skills, packages, MCP configuration and private settings
 are preserved. Atta is a locally authored workflow, not an upstream plugin.
 
+Visible launches and ordinary saved phases inherit the selected agent’s configured
+model and provider. The five phase agents and the saved Opus/Luna comparison
+use the machine’s `gpt` and `claude` provider mapping. Missing authentication
+blocks that route; it does not trigger a provider switch.
+
 Saved recipes are a separate optional headless lane, not a bridge to visible
 children. `atta-task` accepts structured intent/acceptance; raw task text means
 investigation. Recurring work needs an accepted reference and named domain skill.

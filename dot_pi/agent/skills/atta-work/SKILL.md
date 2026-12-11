@@ -1,6 +1,6 @@
 ---
 name: atta-work
-description: Route ordinary Atta investigations, recurring operational artifacts, playable POCs, features and bug fixes through bounded Pi/Copilot work; use for natural requests to investigate, make a report, try an idea, implement or explicitly push a PR.
+description: Route ordinary Atta investigations, recurring operational artifacts, playable POCs, features and bug fixes through bounded Pi work; use for natural requests to investigate, make a report, try an idea, implement or explicitly push a PR.
 ---
 
 # Atta work
@@ -20,24 +20,25 @@ An idle `$atta-task` or `$atta-push` request grants that saved entry once. Ordin
 
 ## Assign roles and finish criteria
 
-Use definition defaults for runner, model, thinking and permissions. The parent supplies evidence, maker, judge, checker and prose-checker definitions; machine binding belongs in trusted definitions, not skill copies or model-supplied command/grant overrides. Existing Pi phase roles keep their configured provider/model policy. Never reroute a provider to rescue availability. Independent reviewer/validator gates remain explicitly read-only Pi seats; selecting a native worker does not replace them.
+Use the machine-configured agent definitions for model, provider and thinking. For visible subagents, omit the model override and inherit the selected agent's configuration. Parent provides evidence, maker, judge, checker and prose-checker definitions. The existing `gpt` and `claude` provider mapping in `.data/pi/agent/model-providers.json`, extended by the machine's `.data-private/pi/agent/model-providers.json`, renders these definitions through `pi-model-provider`. Only override a model for an explicitly requested model comparison or user selection, retaining the configured provider for its family. Never hardcode a provider or silently switch providers to rescue missing authentication or availability; report the blocker instead.
 
-Parent-provided definitions MUST declare these role/model/thinking defaults before dispatch, rather than injecting harness-specific per-call overrides:
+Trusted role definitions MUST declare runner, model, thinking and permissions before dispatch. Selecting a native worker does not replace the independent reviewer/validator gates; those ordinary role names follow the machine-selected profiles (public Pi defaults or private native Claude). If the selected runner cannot honor the required model or controls, stop/report unsupported instead of changing provider, model or harness.
 
-| Parent-provided role | Required Pi default | Required native equivalent | Thinking |
-|---|---|---|---|
-| caller, maker, evidence | `github-copilot/gpt-6.2-sol` | `gpt-6.2-sol` | high |
-| judge, prose-checker | `github-copilot/claude-opus-5.5` | `claude-opus-5.5` | high |
-| alternative facts | `github-copilot/gpt-6-luna` | `gpt-6-luna` | high |
+The saved workflow engine is Pi-only: foreign runners, legacy foreign CLI roles and project shadows of trusted native or foreign-CLI user roles must fail before Pi spawn. Per-spawn Pi model/tools overrides are Pi-only and must be intentional, labeled and supported by that consumer. Unsupported Copilot controls are rejected, never dropped or translated. Use a compatible native delegation route for explicitly selected native definitions; staged templates are not active definitions.
 
-Pi uses the provider-qualified IDs; native definitions use the runner-native equivalent IDs only with a compatible consumer. Keep the existing checker definition and independent read-only Pi reviewer/validator safety gates. If the selected runner cannot honor the required model or controls, stop/report unsupported; never rescue availability by changing provider, model or harness. This phase-role policy does not retune the separately selected general worker or read-only follow-up profile.
-
-The saved workflow engine is Pi-only: foreign runners, legacy foreign CLI roles and project shadows of trusted native roles must fail before Pi spawn. Per-spawn Pi model/tools overrides are Pi-only and must be intentional, labeled and supported by that consumer. Unsupported Copilot controls are rejected, never dropped or translated. Use a compatible native delegation route for explicitly selected native definitions; staged templates are not active definitions.
-
-Keep decomposition in the native caller. Each child gets one role, owned cwd, finish condition, bounded scope, tools and evidence request; no nested delegation. A concrete visible example:
+Keep decomposition in the native caller. Each child gets one role, owned cwd, finish condition, bounded scope, tools and evidence request; no nested delegation. A portable visible launch inherits its trusted definition:
 
 ```typescript
 subagent({ name: "Evidence", agent: "evidence", interactive: false,
+  cwd: assignedWorkspace,
+  task: "[bounded task, required evidence and stop condition]" })
+```
+
+For a deliberately Pi-only pass, the evidence tool set can be narrowed explicitly:
+
+```typescript
+subagent({ name: "Evidence", agent: "evidence", interactive: false,
+  tools: "read,bash,codemode",
   cwd: assignedWorkspace,
   task: "Investigate the stated symptom in one evidence pass. Read the relevant domain skill before commands. No mutation, delegation or repair. Return hypotheses with cited evidence, next checks/actions, exact argv/status/output and missing access. Stop after this bounded handoff; do not claim completion from unsupported checks." })
 ```

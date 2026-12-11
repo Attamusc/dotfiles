@@ -48,17 +48,31 @@ On macOS, install the standalone Pi archive for your architecture from the
 against the release’s `SHA256SUMS`, keep the extracted directory intact, and
 link its `pi` executable at `~/.local/bin/pi` before running bootstrap.
 
-Clone the repository, enter it, and run:
+Clone the repository and enter it. For a personal machine, select the local
+profile before the first install:
+
+```sh
+mkdir -p .data-private
+printf '%s\n' personal > .data-private/workstation-profile
+```
+
+Then run:
 
 ```sh
 ./install.sh
 ```
+
+Both profiles use the same shared tools, including OpenCode. The `personal`
+profile skips the shared Copilot work MCP config and, on macOS, the Datadog tap,
+Pup, and Datadog skills. Without a selector, `work` preserves the previous
+behavior. The selection is independent of the OS and stays off Git.
 
 `install.sh` verifies the platform, bootstraps chezmoi, and runs the ordered
 lifecycle:
 
 1. Install Homebrew when it is missing on macOS.
 2. Install native packages from `packages/Brewfile` or `packages/fedora.txt`.
+   Work Macs also use `packages/Brewfile.work`.
 3. Configure Fedora's login shell and install TPM.
 4. Apply managed files.
 5. Install the mise-managed language toolchain and Spin.
@@ -67,6 +81,26 @@ lifecycle:
 
 Package-manager, download, checksum, and command-verification failures stop the
 responsible stage. Re-running `./install.sh` resumes the idempotent stages.
+
+### Optional Fedora keyboard remap
+
+The `keyd` config makes Caps Lock send Escape on tap and act as Ctrl when
+held with another key. Chezmoi manages `~/.config/keyd/default.conf`; it does
+not install the package or change system keyboard settings during bootstrap.
+
+On a Fedora workstation with `keyd` available in DNF, run:
+
+```sh
+sudo dnf install keyd
+chezmoi apply --exclude=scripts --refresh-externals=never --error-on-conflict ~/.config/keyd
+keyd check ~/.config/keyd/default.conf
+sudo install -m 0644 ~/.config/keyd/default.conf /etc/keyd/default.conf
+sudo systemctl enable --now keyd.service
+```
+
+The `install` command replaces `/etc/keyd/default.conf`; check for existing
+mappings first. After copying a later config update, run `sudo keyd reload`.
+To disable the remap, run `sudo systemctl disable --now keyd.service`.
 
 ## Shared command baseline
 
@@ -106,7 +140,7 @@ paths after an upgrade.
 | Pi | Standalone release at `~/.local/bin/pi` | Checksum-pinned standalone release at the same path |
 | OpenCode V2 | Homebrew `anomalyco/tap/opencode-v2` | mise npm `@opencode/cli@2.0.28` |
 | Copilot CLI | Homebrew cask | mise npm backend |
-| Datadog Pup CLI and product skills | Homebrew + `~/.agents/skills/` | — |
+| Datadog Pup CLI and product skills | Work profile only: Homebrew + `~/.agents/skills/` | — |
 | Neovim | Bob stable | Bob stable |
 | Neovim parser toolchain | Xcode compiler + Homebrew tree-sitter CLI | DNF GCC + tree-sitter CLI |
 
@@ -135,7 +169,7 @@ package from a manifest does not uninstall it from an existing host.
 Ignored local files extend the public baseline without publishing work or
 machine-specific values:
 
-- `.data-private/` — private Pi/MCP settings merged by chezmoi
+- `.data-private/` — workstation profile and private Pi/MCP settings
 - `.local-skills/` — untracked skills linked into the active skill roots
 - `~/.gitconfig.local` — credentials, signing, and work-host Git settings
 - `~/.localrc` — shell additions loaded after shared zsh configuration
@@ -168,13 +202,13 @@ limits, and `PI_LSP_RUST_*` / `PI_LSP_RUBY_*` settings. None are installed by th
 shared bootstrap. Slow starts can use `PI_LSP_TIMEOUT_MS=30000 pi` (default
 10,000 ms; maximum 120,000 ms).
 
-Datadog is the macOS exception: the official Pup CLI and pinned `dd-docs`,
-`dd-pup`, `dd-audit`, and `dd-apm` skills are installed for Pi and OpenCode.
-Use `pup --read-only` for evidence collection and reviews. Direct Pi and OpenCode
+On work-profile Macs, the official Pup CLI and pinned `dd-docs`, `dd-pup`,
+`dd-audit`, and `dd-apm` skills are available to Pi and OpenCode. Use
+`pup --read-only` for evidence collection and reviews. Direct Pi and OpenCode
 work may create or edit incident notebooks when requested. See the [local Pup
 notebook guidance](dot_agents/skills/dd-pup/UPSTREAM.md) for commands and scoped
-OAuth setup. Credentials remain in Pup's secure machine-local storage. Fedora
-renders none of this Datadog configuration.
+OAuth setup. Credentials remain in Pup's secure machine-local storage. Personal
+Macs and Fedora do not install Pup or its skills and config.
 
 ### Optional native LSP setup through chezmoi
 

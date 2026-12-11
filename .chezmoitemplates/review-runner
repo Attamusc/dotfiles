@@ -1,16 +1,24 @@
-{{- $runner := "pi" -}}
+{{- $config := dict "runner" "pi" -}}
 {{- $path := joinPath .chezmoi.sourceDir ".data-private/pi/agent/review-runner.json" -}}
 {{- if stat $path -}}
-{{-   $config := include ".data-private/pi/agent/review-runner.json" | mustFromJson -}}
+{{-   $config = include ".data-private/pi/agent/review-runner.json" | mustFromJson -}}
 {{-   if not (kindIs "map" $config) -}}
 {{-     fail "review-runner.json must contain runner: pi or claude" -}}
 {{-   end -}}
-{{-   if ne (len $config) 1 -}}
-{{-     fail "review-runner.json must contain only runner" -}}
+{{-   range $key, $_ := $config -}}
+{{-     if not (has $key (list "runner" "reviewerPermissions")) -}}
+{{-       fail (printf "review-runner.json has unsupported key %s" $key) -}}
+{{-     end -}}
 {{-   end -}}
-{{-   $runner = get $config "runner" -}}
-{{-   if not (or (eq $runner "pi") (eq $runner "claude")) -}}
+{{-   $runner := get $config "runner" -}}
+{{-   if not (and (kindIs "string" $runner) (has $runner (list "pi" "claude"))) -}}
 {{-     fail "review-runner.json runner must be pi or claude" -}}
 {{-   end -}}
+{{-   if hasKey $config "reviewerPermissions" -}}
+{{-     $permissions := get $config "reviewerPermissions" -}}
+{{-     if not (and (eq $runner "claude") (kindIs "string" $permissions) (eq $permissions "harness")) -}}
+{{-       fail "review-runner.json reviewerPermissions only supports harness with runner: claude" -}}
+{{-     end -}}
+{{-   end -}}
 {{- end -}}
-{{- $runner -}}
+{{- $config | toJson -}}

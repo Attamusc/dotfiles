@@ -299,6 +299,7 @@ check_package_manifests() {
   local brew_manifest="$PUBLIC_SOURCE/packages/Brewfile"
   local package_fixtures="$PUBLIC_SOURCE/tests/portability/fixtures/packages"
   local fedora_entries="$WORK/fedora-manifest-entries"
+  local brew_work_manifest="$PUBLIC_SOURCE/packages/Brewfile.work"
   local brew_entries="$WORK/brew-manifest-entries"
   local brew_formulae="$WORK/brew-formulae"
   local brew_casks="$WORK/brew-casks"
@@ -330,9 +331,14 @@ check_package_manifests() {
   diff -u "$sorted" "$brew_formulae" >/dev/null || \
     fail "Brew formula entries must be sorted and unique"
   [[ $(cat "$brew_casks") == copilot-cli ]] || fail "copilot-cli must be the only shared cask"
-  [[ $(awk '$1 == "tap" { print }' "$brew_manifest") == $'tap "anomalyco/tap"\ntap "datadog-labs/pack"' ]] || \
-    fail "macOS taps must match the package contract"
-  { cat "$brew_formulae"; cat "$brew_casks"; } | LC_ALL=C sort >"$brew_entries"
+  [[ $(awk '$1 == "tap" { print }' "$brew_manifest") == 'tap "anomalyco/tap"' ]] || \
+    fail "the shared macOS manifest must tap only OpenCode"
+  [[ $(<"$brew_work_manifest") == $'tap "datadog-labs/pack"\nbrew "datadog-labs/pack/pup"' ]] || \
+    fail "the work-only macOS manifest must contain the Datadog tap and Pup"
+  {
+    cat "$brew_formulae" "$brew_casks"
+    awk '$1 == "brew" { value=$0; sub(/^[^"]*"/, "", value); sub(/"$/, "", value); print value }' "$brew_work_manifest"
+  } | LC_ALL=C sort >"$brew_entries"
 
   cat >"$fedora_commands" <<'EOF'
 bat
@@ -577,7 +583,9 @@ check_bootstrap_contract() {
   local tpm_installer="$WORK/tpm-installer.sh"
   local manifest_backup="$WORK/manifest-backup"
   local bootstrap_files="$WORK/bootstrap-files"
-  local relative_path rendered_hook runtime_file secure_line trust_line datadog_trust_line bundle_line
+  local profile_file="$PUBLIC_SOURCE/.data-private/workstation-profile"
+  local mac_personal="$WORK/mac-packages-personal.sh"
+  local relative_path rendered_hook runtime_file secure_line trust_line datadog_trust_line bundle_line work_bundle_line output
 
   for file in "$guard" "$mac_hook" "$fedora_hook" "$shell_hook" "$tpm_hook"; do
     [[ -f "$hooks/$file" ]] || fail "missing ordered bootstrap hook: $file"
@@ -628,9 +636,10 @@ check_bootstrap_contract() {
   secure_line=$(grep -n 'install -d -m 700 "$trust_dir"' "$hooks/$mac_hook" | cut -d: -f1)
   trust_line=$(grep -n 'trust --tap anomalyco/tap' "$hooks/$mac_hook" | cut -d: -f1)
   datadog_trust_line=$(grep -n 'trust --tap datadog-labs/pack' "$hooks/$mac_hook" | cut -d: -f1)
-  bundle_line=$(grep -n 'bundle --file=' "$hooks/$mac_hook" | cut -d: -f1)
-  (( secure_line < trust_line && trust_line < datadog_trust_line && datadog_trust_line < bundle_line )) || \
-    fail "macOS package hook must secure, trust both taps, then run brew bundle"
+  bundle_line=$(grep -n 'bundle --file=.*/packages/Brewfile"$' "$hooks/$mac_hook" | cut -d: -f1)
+  work_bundle_line=$(grep -n 'bundle --file=.*/packages/Brewfile.work"$' "$hooks/$mac_hook" | cut -d: -f1)
+  (( secure_line < trust_line && trust_line < bundle_line && bundle_line < datadog_trust_line && datadog_trust_line < work_bundle_line )) || \
+    fail "macOS package hook must secure the trust directory and trust each tap before its bundle"
   grep -Fq '# Fedora manifest SHA-256:' "$hooks/$fedora_hook" || \
     fail "Fedora package hook is not content-addressed to its manifest"
   grep -Fq 'sudo dnf install -y' "$hooks/$fedora_hook" || fail "Fedora package hook omits DNF install"
@@ -696,7 +705,32 @@ check_bootstrap_contract() {
   cmp -s "$fedora_before" "$fedora_after" && fail "Fedora manifest changes do not change the run_onchange hook"
   cmp -s "$mac_before" "$other_after" || fail "Fedora manifest changes altered the macOS package hook"
 
-  printf 'ok: native macOS and Fedora bootstrap contract\n'
+  mkdir -p "${profile_file%/*}"
+  printf '%s\n' work >"$profile_file"
+  render_source_template darwin arm64 '' '' ".chezmoiscripts/$mac_hook" "$mac_after"
+  cmp -s "$mac_before" "$mac_after" || fail "explicit work differs from the default profile"
+  printf '%s\n' personal >"$profile_file"
+  render_source_template darwin arm64 '' '' ".chezmoiscripts/$mac_hook" "$mac_personal"
+  bash -n "$mac_personal"
+  grep -Fq 'trust --tap anomalyco/tap' "$mac_personal" || fail "personal macOS lost OpenCode trust"
+  grep -Eq 'bundle --file=.*/packages/Brewfile"$' "$mac_personal" || fail "personal macOS lost the shared bundle"
+  ! grep -Eiq 'datadog|pup|Brewfile\.work' "$mac_personal" || fail "personal macOS rendered the work bundle"
+  cp "$PUBLIC_SOURCE/packages/Brewfile.work" "$manifest_backup"
+  printf '\n# work manifest digest probe\n' >>"$PUBLIC_SOURCE/packages/Brewfile.work"
+  render_source_template darwin arm64 '' '' ".chezmoiscripts/$mac_hook" "$mac_after"
+  cmp -s "$mac_personal" "$mac_after" || fail "work manifest changes altered the personal hook"
+  printf '%s\n' work >"$profile_file"
+  render_source_template darwin arm64 '' '' ".chezmoiscripts/$mac_hook" "$mac_after"
+  cmp -s "$mac_before" "$mac_after" && fail "work manifest changes do not change the work hook"
+  cp "$manifest_backup" "$PUBLIC_SOURCE/packages/Brewfile.work"
+  printf '%s\n' invalid >"$profile_file"
+  if output=$(render_source_template darwin arm64 '' '' ".chezmoiscripts/$mac_hook" "$mac_after" 2>&1); then
+    fail "invalid workstation profile rendered a macOS setup hook"
+  fi
+  grep -Fq 'workstation-profile must contain personal or work' <<<"$output" || fail "invalid profile error is unclear"
+  rm -- "$profile_file"
+
+  printf 'ok: native macOS and Fedora bootstrap and workstation profile contracts\n'
 }
 
 check_mise_contract() {
@@ -745,25 +779,28 @@ assert fedora_config["env"] == {
 darwin = darwin_config["tools"]
 fedora = fedora_config["tools"]
 shared = {
-    "go": "1.26",
+    "go": "1.27",
     "go:github.com/attamusc/spin": {
         "version": "0.1.0",
         "depends": "go",
     },
-    "node": "25.8.1",
-    "rust": "1.97",
+    "node": "26.13.1",
+    "rust": "1.100",
 }
 assert darwin == shared
 assert fedora == {
     **shared,
     "bob": "4",
     "ghq": "1",
-    "herdr": "0.9.1",
-    "jj": "0.44.0",
-    "jjui": "0.10.9",
-    "lazygit": "0.64.0",
+    "herdr": "0.9.5",
+    "jj": "0.47.1",
+    "jjui": "0.10.13",
+    "lazygit": "0.66.3",
     "npm:@github/copilot": "1",
-    "npm:@opencode/cli": "2.0.28",
+    "npm:@opencode/cli": {
+        "version": "2.4.0",
+        "allow_builds": ["@opencode/cli"],
+    },
     "sheldon": "0.8.5",
     "starship": "1",
     "television": "0.15.9",
@@ -823,7 +860,7 @@ check_bob_contract() {
   local pi_hook=run_onchange_after_30-setup-pi.sh.tmpl
   local old_hook="$PUBLIC_SOURCE/.chezmoiscripts/run_once_after_20-setup-neovim.sh.tmpl"
   local shell_config="$PUBLIC_SOURCE/dot_config/private_zsh/config/zz-bob.zsh"
-  local bob_config="$PUBLIC_SOURCE/dot_config/bob/config.toml"
+  local bob_config="$PUBLIC_SOURCE/dot_config/bob/config.toml.tmpl"
   local darwin_hook="$WORK/bob-darwin-hook.sh"
   local fedora_hook="$WORK/bob-fedora-hook.sh"
   local installation_surfaces="$WORK/neovim-installation-surfaces"
@@ -837,12 +874,8 @@ check_bob_contract() {
   [[ -f "$PUBLIC_SOURCE/.chezmoiscripts/$pi_hook" ]] || fail "missing Pi setup hook"
   [[ ! -e "$old_hook" ]] || fail "legacy Neovim installation hook remains"
   [[ -f "$shell_config" && -f "$bob_config" ]] || fail "missing Bob configuration"
-  python3 - "$bob_config" <<'PY'
-import pathlib
-import sys
-import tomllib
-assert tomllib.loads(pathlib.Path(sys.argv[1]).read_text()) == {"add_neovim_binary_to_path": False}
-PY
+  grep -Fq '# Bob configuration SHA-256:' "$PUBLIC_SOURCE/$hook" || \
+    fail "Bob hook is not content-addressed to its configuration"
   [[ "${mise_hook#*_after_}" < "${bob_hook#*_after_}" \
     && "${bob_hook#*_after_}" < "${native_pi_hook#*_after_}" \
     && "${native_pi_hook#*_after_}" < "${pi_hook#*_after_}" ]] || \
@@ -1179,7 +1212,7 @@ mcp=json.loads(pathlib.Path(sys.argv[2]).read_text())
 opencode=json.loads(pathlib.Path(sys.argv[3]).read_text())
 expected_packages=[
     "git:github.com/HazAT/glimpse",
-    "git:github.com/Attamusc/pi-interactive-subagents@e4b1df6f4c32deb50aa069b6b5462108b8ea46a1",
+    "git:github.com/Attamusc/pi-interactive-subagents@2383cd83fa01f8ea8bf40f182736201c9163b543",
     "git:github.com/HazAT/pi-autoresearch",
     "git:github.com/carderne/pi-nvim",
     "git:github.com/Attamusc/pi-television@c3826bc268e05a1045e1d2339fc5a0cd3fd17a7e",
@@ -1196,6 +1229,7 @@ for package in settings["packages"]:
     if package.startswith("git:github.com/Attamusc/"):
         assert re.search(r"@[0-9a-f]{40}$", package)
 assert mcp == {"mcpServers": {}}
+assert settings["defaultTools"] == ["+codemode"]
 assert "lastChangelogVersion" not in settings
 assert settings["quietStartup"] is True
 assert opencode == {
@@ -1228,14 +1262,16 @@ for document in (settings, mcp, opencode):
 PY
 
   mkdir -p "$pi_routing_public" "$pi_routing_private"
-  for agent in adversarial-reviewer planner researcher reviewer scout validator worker; do
+  for agent in adversarial-reviewer planner researcher private_reviewer scout private_validator worker evidence maker checker judge prose-checker; do
     render_source_template darwin arm64 '' '' \
-      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_public/$agent.md"
+      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_public/${agent#private_}.md"
   done
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/extensions/answer/index.ts.tmpl "$pi_routing_public/answer.ts"
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/settings.json.tmpl "$pi_routing_public/settings.json"
+  render_source_template darwin arm64 '' '' \
+    dot_pi/agent/workflows/atta-task.ts.tmpl "$pi_routing_public/atta-task.ts"
 
   mkdir -p "$(dirname "$private_providers")"
   cat >"$private_providers" <<'EOF'
@@ -1247,23 +1283,26 @@ EOF
   cat >"$private_settings" <<'EOF'
 {
   "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.2-sol",
   "packages": ["git:github.com/example/private-package@0123456789abcdef0123456789abcdef01234567"],
   "extensions": ["-extensions/github-copilot-dynamic/index.ts"]
 }
 EOF
-  for agent in adversarial-reviewer planner researcher reviewer scout validator worker; do
+  for agent in adversarial-reviewer planner researcher private_reviewer scout private_validator worker evidence maker checker judge prose-checker; do
     render_source_template darwin arm64 '' '' \
-      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_private/$agent.md"
+      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_private/${agent#private_}.md"
   done
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/extensions/answer/index.ts.tmpl "$pi_routing_private/answer.ts"
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/settings.json.tmpl "$pi_routing_private/settings.json"
+  render_source_template darwin arm64 '' '' \
+    dot_pi/agent/workflows/atta-task.ts.tmpl "$pi_routing_private/atta-task.ts"
   cp -R "$pi_routing_private" "$pi_routing_planner_private"
   printf '%s\n' '{"model":"synthetic-planner"}' >"$PUBLIC_SOURCE/.data-private/pi/agent/planner.json"
-  for agent in adversarial-reviewer planner researcher reviewer scout validator worker; do
+  for agent in adversarial-reviewer planner researcher private_reviewer scout private_validator worker; do
     render_source_template darwin arm64 '' '' \
-      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_planner_private/$agent.md"
+      "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_planner_private/${agent#private_}.md"
   done
   render_source_template darwin arm64 '' '' \
     dot_pi/agent/settings.json.tmpl "$pi_routing_planner_private/settings.json"
@@ -1275,8 +1314,9 @@ import pathlib
 import re
 import sys
 
-def check(root, gpt_provider, claude_provider, expected_extensions, planner_model="gpt-6.2-sol"):
+def check(root, gpt_provider, claude_provider, sol_model, expected_extensions, planner_model=None):
     root = pathlib.Path(root)
+    planner_model = planner_model or sol_model
     expected_models = {
         "adversarial-reviewer.md": f"{claude_provider}/claude-opus-5.5",
         "planner.md": f"{gpt_provider}/{planner_model}",
@@ -1284,19 +1324,31 @@ def check(root, gpt_provider, claude_provider, expected_extensions, planner_mode
         "reviewer.md": f"{claude_provider}/claude-opus-5.5",
         "scout.md": f"{gpt_provider}/gpt-6-luna",
         "validator.md": f"{claude_provider}/claude-opus-5.5",
-        "worker.md": f"{gpt_provider}/gpt-6.2-sol",
+        "worker.md": f"{gpt_provider}/{sol_model}",
+        "evidence.md": f"{gpt_provider}/{sol_model}",
+        "maker.md": f"{gpt_provider}/{sol_model}",
+        "checker.md": f"{gpt_provider}/{sol_model}",
+        "judge.md": f"{claude_provider}/claude-opus-5.5",
+        "prose-checker.md": f"{claude_provider}/claude-opus-5.5",
     }
     for filename, expected in expected_models.items():
         source = (root / filename).read_text()
         actual = re.search(r"^model:\s*(\S+)$", source, re.MULTILINE).group(1)
         assert actual == expected, (filename, actual, expected)
 
+    task = (root / "atta-task.ts").read_text()
+    assert f'opus: "{claude_provider}/claude-opus-5.5"' in task
+    assert f'luna: "{gpt_provider}/gpt-6-luna"' in task
+
     answer = (root / "answer.ts").read_text()
     assert f'const PROVIDER_ID = "{gpt_provider}";' in answer
 
     settings = json.loads((root / "settings.json").read_text())
     assert settings["defaultProvider"] == gpt_provider
-    assert settings["defaultModel"] == "gpt-6.2-sol"
+    assert settings["defaultModel"] == sol_model
+    assert settings["compaction"]["modelOverrides"] == {
+        "github-copilot/gpt-6.2-sol": {"reserveTokens": 65536},
+    }
     assert settings["extensions"] == expected_extensions
     managed = "git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48"
     assert settings["packages"].count(managed) == 1
@@ -1308,18 +1360,21 @@ check(
     sys.argv[1],
     "github-copilot",
     "github-copilot",
+    "gpt-6.2-sol",
     [],
 )
 check(
     sys.argv[2],
     "openai-codex",
     "anthropic",
+    "gpt-6.2-sol",
     ["-extensions/github-copilot-dynamic/index.ts"],
 )
 check(
     sys.argv[3],
     "openai-codex",
     "anthropic",
+    "gpt-6.2-sol",
     ["-extensions/github-copilot-dynamic/index.ts"],
     planner_model="synthetic-planner",
 )
@@ -1874,11 +1929,14 @@ render_platform() {
   local platform=$1
   local architecture=$2
   local os_release=$3
-  local rendered="$WORK/rendered-$platform"
-  local archive="$WORK/$platform.tar"
+  local profile=${4:-work}
+  local target=$platform
+  if [[ "$profile" == personal ]]; then target="$platform-personal"; fi
+  local rendered="$WORK/rendered-$target"
+  local archive="$WORK/$target.tar"
   local config="$WORK/config/chezmoi.toml"
-  local state="$WORK/state-$platform.boltdb"
-  local override source_only mcp_config
+  local state="$WORK/state-$target.boltdb"
+  local override source_only private_file
 
   # Inject ignored artifacts so the archive exercises chezmoi's own filters.
   mkdir -p "$PUBLIC_SOURCE/dot_local/bin/__pycache__"
@@ -1910,6 +1968,15 @@ render_platform() {
   mkdir -p "$rendered"
   tar -xf "$archive" -C "$rendered"
   [[ ! -e "$rendered/.local/bin/__pycache__" ]] || fail "$platform render includes Python caches"
+  python3 - "$rendered/.config/bob/config.toml" "$WORK/home" <<'PY'
+import pathlib
+import sys
+import tomllib
+
+config = tomllib.loads(pathlib.Path(sys.argv[1]).read_text())
+expected = str(pathlib.Path(sys.argv[2]) / ".local/share/bob/nvim-bin")
+assert config == {"add_neovim_binary_to_path": False, "installation_location": expected}, config
+PY
   for source_only in README.md docs packages research scripts tests; do
     [[ ! -e "$rendered/$source_only" ]] || fail "source-only path leaked into $platform home: $source_only"
   done
@@ -1986,7 +2053,14 @@ render_platform() {
   grep -Fq 'Commit: `889ec4b68fa5aab0e867dad71ec3fdf386ae48f3`' \
     "$rendered/.agents/skills/why/UPSTREAM.md" || \
     fail "$platform why skill lost its pinned provenance"
-  if [[ "$platform" == darwin ]]; then
+  if [[ "$profile" == work ]]; then
+    jq -e '(.mcpServers | keys) == ["datadog", "kusto", "workiq"]' \
+      "$rendered/.copilot/mcp-config.json" >/dev/null || fail "$target lost shared work MCP servers"
+  else
+    [[ ! -e "$rendered/.copilot/mcp-config.json" && ! -L "$rendered/.copilot/mcp-config.json" ]] || \
+      fail "$target renders shared work MCP servers"
+  fi
+  if [[ "$platform" == darwin && "$profile" == work ]]; then
     for skill in dd-apm dd-audit dd-docs dd-pup; do
       [[ -f "$rendered/.agents/skills/$skill/SKILL.md" ]] || \
         fail "macOS render is missing Datadog skill: $skill"
@@ -2024,15 +2098,16 @@ render_platform() {
         fail "Datadog configuration leaked into $platform render: $datadog_path"
     done
   fi
-  for mcp_config in "$rendered/.pi/agent/mcp.json" "$rendered/.config/opencode/opencode.jsonc"; do
+  for private_file in "$rendered/.pi/agent/mcp.json" "$rendered/.config/opencode/opencode.jsonc" \
+      "$rendered/.pi/agent/agents/reviewer.md" "$rendered/.pi/agent/agents/validator.md"; do
     [[ $(python3 -c 'import os,stat,sys; print(f"{stat.S_IMODE(os.stat(sys.argv[1]).st_mode):o}")' \
-        "$mcp_config") == 600 ]] || \
-      fail "$platform rendered MCP configuration is not mode 0600: $mcp_config"
+        "$private_file") == 600 ]] || \
+      fail "$platform rendered private file is not mode 0600: $private_file"
   done
-  printf 'ok: %s public configuration renders without a private overlay\n' "$platform"
-  check_json_files "$rendered" "$platform rendered"
-  check_shell_files "$rendered" "$platform"
-  check_git_config "$rendered" "$platform"
+  printf 'ok: %s public configuration renders\n' "$target"
+  check_json_files "$rendered" "$target rendered"
+  check_shell_files "$rendered" "$target"
+  check_git_config "$rendered" "$target"
 }
 
 check_fedora_pi_install_contract() {
@@ -2093,6 +2168,11 @@ check_merge_json_fixtures
 check_package_manifests
 render_platform darwin arm64 ''
 render_platform linux amd64 fedora
+mkdir -p "$PUBLIC_SOURCE/.data-private"
+printf '%s\n' personal >"$PUBLIC_SOURCE/.data-private/workstation-profile"
+render_platform darwin arm64 '' personal
+render_platform linux amd64 fedora personal
+rm -- "$PUBLIC_SOURCE/.data-private/workstation-profile"
 check_darwin_shell_startup
 check_fedora_shell_startup
 

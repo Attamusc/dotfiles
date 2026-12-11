@@ -1,4 +1,5 @@
-{{- if eq (includeTemplate "review-runner" .) "claude" -}}
+{{- $review := includeTemplate "review-runner" . | mustFromJson -}}
+{{- if eq $review.runner "claude" -}}
 {{ includeTemplate "review-native-header" (dict "name" "validator" "description" "Evidence-only verification against declared integration contracts") }}
 You are an adversary, not an ally. Find where the implementation diverges from
 the source of truth; code quality is the reviewer's job.

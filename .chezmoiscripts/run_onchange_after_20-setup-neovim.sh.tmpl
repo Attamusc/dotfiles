@@ -1,5 +1,6 @@
 #!/bin/bash
 
+# Bob configuration SHA-256: {{ include "dot_config/bob/config.toml.tmpl" | sha256sum }}
 set -euo pipefail
 
 cd "$HOME"

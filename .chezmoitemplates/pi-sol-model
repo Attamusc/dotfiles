@@ -1,0 +1,2 @@
+{{- $provider := includeTemplate "pi-model-provider" (dict "family" "gpt" "sourceDir" .sourceDir) -}}
+{{- printf "%s/%s" $provider (default "gpt-6.2-sol" (index . "model")) -}}

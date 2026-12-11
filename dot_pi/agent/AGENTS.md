@@ -188,9 +188,9 @@ Slash commands are the user's to run. You have no way to invoke one; emitting `/
 
 | Agent | Purpose | Model | Effort |
 |-------|---------|-------|--------|
-| `planner` | Interactive planning collaborator when deliberately delegated; investigates facts and drafts a compact proposal and grounded tasks. | GPT-6.2-sol | high |
+| `planner` | Interactive planning collaborator when deliberately delegated; investigates facts and drafts a compact proposal and grounded tasks. | GPT Sol (provider-specific) | high |
 | `scout` | Fast codebase reconnaissance | GPT-6-luna (fast, cheap) | low |
-| `worker` | Implements tasks from todos, makes polished commits. Reports back if a todo is missing examples/references. | GPT-6.2-sol | low |
+| `worker` | Implements tasks from todos, makes polished commits. Reports back if a todo is missing examples/references. | GPT Sol (provider-specific) | low |
 | `reviewer` | Code review for quality, security, and correctness; Pi by default, private native selection supported | Claude Opus 5.5 (Pi) / Opus (native Claude) | high |
 | `validator` | Declared integration contracts; Pi by default, private native selection supported | Claude Opus 5.5 (Pi) / Opus (native Claude) | high |
 | `workflow-reviewer` | Explicit Pi reviewer for saved Pi-only workflows, independent of private selection | Claude Opus 5.5 | high |
@@ -360,8 +360,8 @@ Pi discovers model-invocable skills and injects their names, descriptions, and p
 - Private skills stay out of the public dotfiles repo: sources in `.local-skills/{agents,pi,copilot}/` (gitignored), symlinked into the matching runtime directory by `run_after_40-link-local-skills.sh`.
 - Vendored third-party skills keep `SKILL.md` byte-identical to upstream and put the source URL, pinned commit, and every local deviation in a sibling `UPSTREAM.md`. When a host's discovery model requires an adapted runtime entry point, preserve the original as `UPSTREAM-SKILL.md` and document the mapping in `UPSTREAM.md`; `dd-apm` is the exemplar for that shape. Example of the verbatim shape: `~/.agents/skills/avoid-ai-writing/`.
 
-### Datadog on macOS
+### Datadog on work-profile Macs
 
 Use the shared `dd-docs`, `dd-pup`, `dd-audit`, and `dd-apm` skills for Datadog work. Load the relevant skill before running `pup`; do not improvise commands. Use `--read-only` for evidence collection and review. When the user requests an incident notebook, creating it or making the requested edits is part of the task and does not need a second confirmation. Follow the [local Pup notebook guidance](../../.agents/skills/dd-pup/UPSTREAM.md). Investigation alone does not authorize writes. Deletion, sharing changes, and other Datadog mutations require separate authorization.
 
-The upstream `dd-apm` bundle also documents infrastructure-changing commands outside Pup. Do not install dependencies, change infrastructure, restart workloads, alter remapping rules, or request secrets in chat unless the user explicitly asks for that exact operation and authorizes it after seeing the command. Datadog skills and Pup are intentionally absent on Fedora.
+The upstream `dd-apm` bundle also documents infrastructure-changing commands outside Pup. Do not install dependencies, change infrastructure, restart workloads, alter remapping rules, or request secrets in chat unless the user explicitly asks for that exact operation and authorizes it after seeing the command. The baseline omits Datadog skills and Pup on Fedora and personal Macs.

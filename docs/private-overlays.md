@@ -9,6 +9,19 @@ Nothing in `.data-private/`, `.local-skills/`, `~/.gitconfig.local`, or
 `~/.localrc` is synchronized or backed up by this repository. Keep an
 independent encrypted backup when these values are required to rebuild a host.
 
+## Workstation profile
+
+Put `personal` or `work` on one line in `.data-private/workstation-profile`.
+With no selector, `work` retains the existing setup. An invalid value stops
+rendering rather than enabling work integrations.
+
+`personal` keeps the shared packages and leaves the shared Copilot MCP
+configuration (Datadog, Kusto, and WorkIQ) unmanaged. On macOS it also skips
+the Datadog Homebrew tap and trust grant, Pup, and the Datadog configuration and
+skills. The profile does not copy or provision private credentials. Switching
+an existing host to `personal` does not uninstall packages, revoke trust, or
+remove previously applied files; inspect those separately before removing them.
+
 ## Pi settings
 
 Private `packages` and `extensions` append to public arrays in public-first
@@ -48,8 +61,10 @@ managed package selection.
 
 `.data/pi/agent/model-providers.json` maps GPT and Claude model families to
 providers. Override either family for one machine in
-`.data-private/pi/agent/model-providers.json`; agent definitions and utility
-extensions render from this map.
+`.data-private/pi/agent/model-providers.json`; agent definitions (including all
+Atta phase roles), utility extensions and saved Atta alternative-model selections
+render from this map. Visible launches and ordinary saved phases inherit their
+agent's configured model rather than forcing a provider.
 
 ```json
 {
@@ -64,6 +79,7 @@ set the matching `defaultProvider` and exclude the Copilot discovery extension:
 ```json
 {
   "defaultProvider": "openai-codex",
+  "defaultModel": "gpt-6.2-sol",
   "extensions": ["-extensions/github-copilot-dynamic/index.ts"]
 }
 ```
@@ -81,15 +97,20 @@ names on one machine, create `.data-private/pi/agent/review-runner.json`:
 { "runner": "claude" }
 ```
 
-The object must contain only `runner`, set to `pi` or `claude`. Absent
-configuration means Pi; invalid configuration fails rendering rather than falling back. This selector is
+Set `runner` to `pi` or `claude`. Absent configuration means Pi; invalid
+configuration fails rendering rather than falling back. Optional
+`"reviewerPermissions": "harness"` with `"runner": "claude"` opts only the
+reviewer into Claude's configured permissions and effort. The review-only
+instructions are then guidance, not enforced restrictions. Validator remains
+restricted; use it when the job depends on the read-only tool allowlist. This selector is
 independent of model providers and does not select runners for other roles.
 `workflow-reviewer` always uses Pi with the existing reviewer capabilities and
 provider mapping. The four saved review/synthesis workflows bind that explicit
 role because their host remains Pi-only; do not relax the workflow runner guard.
 
-Native review profiles pin runner version `2.1.325`, model `opus`, and high
-thinking. They are autonomous, noninteractive, existing-trust-only profiles with
+Claude review profiles pin runner version `2.1.325` and model `opus`.
+Without the reviewer opt-in they pin high thinking and use autonomous,
+noninteractive, existing-trust-only profiles with
 `dontAsk` permissions, Read/Glob/Grep tools and allowlist, Bash/Edit/Write/Agent
 denied, and no MCP by default. Validator selects the trusted `verify-integration`
 skill through the existing skill mechanism, applying its methodology within the
@@ -105,8 +126,9 @@ live CLI enforcement or skill loading; deployment must verify those separately.
 
 ### Planner model
 
-The shared planner defaults to GPT-6.2 Sol at high effort. Override only its
-model on one machine in `.data-private/pi/agent/planner.json`:
+The planner, worker, evidence, maker, and checker default to GPT-6.2 Sol
+through the configured GPT provider. The planner runs at high effort.
+Override only its model on one machine in `.data-private/pi/agent/planner.json`:
 
 ```json
 {

@@ -18,7 +18,7 @@ const runningFromSource = existsSync(join(sourceTreeRoot, ".data", "pi", "agent"
 const agentDir = join(testDir, "..", "agents");
 const agentFiles = readdirSync(agentDir)
   .filter((name) => name.endsWith(".md") || name.endsWith(".md.tmpl"))
-  .map((name) => name.replace(/\.tmpl$/, ""))
+  .map((name) => name.replace(/^private_/, "").replace(/\.tmpl$/, ""))
   .sort();
 
 function renderManagedFile(sourceRoot, targetPath, execute = execFileSync) {
@@ -77,7 +77,8 @@ function parseAgent(file) {
   const model = frontmatter.match(/^model:\s*(\S+)$/m)?.[1];
   const thinking = frontmatter.match(/^thinking:\s*(\S+)$/m)?.[1];
   const runner = frontmatter.match(/^runner:\s*(\S+)$/m)?.[1] ?? "pi";
-  return { file, body, tools, model, thinking, runner };
+  const permissionPolicy = frontmatter.match(/^permission-policy:\s*(\S+)$/m)?.[1];
+  return { file, body, tools, model, thinking, runner, permissionPolicy };
 }
 
 test("dynamic Copilot models use their advertised endpoint", () => {
@@ -234,20 +235,21 @@ test("todo workflow wires blockers before tickets become agent-ready", () => {
   assert.doesNotMatch(implementation, /`\/(?:tdd|code-review)`/);
 });
 
-test("all agents declare explicit effort", () => {
-  // Effort inherited from defaultThinkingLevel moves whenever the orchestrator is
-  // retuned. That is how scout ended up doing retrieval at `high` without anyone
-  // choosing it. Per-seat effort is a measured decision; record it at the seat.
-  const inherited = agentFiles.filter((name) => parseAgent(name).thinking === undefined);
-  assert.deepEqual(inherited, []);
+test("agents declare effort unless the delegated harness owns it", () => {
+  // Pi's defaultThinkingLevel changes with the orchestrator. Do not let that
+  // silently retune agents unless the profile explicitly delegates to a harness.
+  const inherited = agentFiles.map(parseAgent).filter(({ runner, permissionPolicy, thinking }) =>
+    thinking === undefined && !(permissionPolicy === "harness" && ["claude", "agy"].includes(runner)));
+  assert.deepEqual(inherited.map(({ file }) => file), []);
 });
 
 test("fleet routes GPT producers to independent Claude reviewers", () => {
   const providers = modelProviders();
+  const solModel = "gpt-6.2-sol";
   const privatePlannerPath = join(sourceTreeRoot, ".data-private", "pi", "agent", "planner.json");
   const plannerModel = runningFromSource && existsSync(privatePlannerPath)
-    ? JSON.parse(readFileSync(privatePlannerPath, "utf8")).model || "gpt-6.2-sol"
-    : "gpt-6.2-sol";
+    ? JSON.parse(readFileSync(privatePlannerPath, "utf8")).model || solModel
+    : solModel;
   const expectedModels = {
     "adversarial-reviewer.md": `${providers.claude}/claude-opus-5.5`,
     "planner.md": `${providers.gpt}/${plannerModel}`,
@@ -255,8 +257,13 @@ test("fleet routes GPT producers to independent Claude reviewers", () => {
     "reviewer.md": parseAgent("reviewer.md").runner === "claude" ? "opus" : `${providers.claude}/claude-opus-5.5`,
     "scout.md": `${providers.gpt}/gpt-6-luna`,
     "validator.md": parseAgent("validator.md").runner === "claude" ? "opus" : `${providers.claude}/claude-opus-5.5`,
-    "worker.md": `${providers.gpt}/gpt-6.2-sol`,
+    "worker.md": `${providers.gpt}/${solModel}`,
     "workflow-reviewer.md": `${providers.claude}/claude-opus-5.5`,
+    "evidence.md": `${providers.gpt}/${solModel}`,
+    "maker.md": `${providers.gpt}/${solModel}`,
+    "checker.md": `${providers.gpt}/${solModel}`,
+    "judge.md": `${providers.claude}/claude-opus-5.5`,
+    "prose-checker.md": `${providers.claude}/claude-opus-5.5`,
   };
 
   for (const [file, model] of Object.entries(expectedModels)) {
@@ -272,10 +279,10 @@ test("fleet routes GPT producers to independent Claude reviewers", () => {
 
   const settings = JSON.parse(readManagedPiFile("settings.json"));
   assert.equal(settings.defaultProvider, providers.gpt);
-  assert.equal(settings.defaultModel, "gpt-6.2-sol");
+  assert.equal(settings.defaultModel, solModel);
 });
 
-test("managed compaction raises the reserve only for GPT-6.2 Sol", () => {
+test("managed compaction raises the reserve only for Copilot GPT-6.2 Sol", () => {
   const settings = JSON.parse(readManagedPiFile("settings.json"));
   assert.deepEqual(settings.compaction, {
     modelOverrides: {

@@ -17,7 +17,7 @@ const readOnly = ["deep-review", "investigate", "jungle-book", "mine-workflows",
 if (candidate) requireExactCandidate(candidate, revision);
 const managedPackage = `git:github.com/Attamusc/pi-workflows@${revision}`;
 
-async function source(name) { return readFile(join(workflowsDir, `${name}.ts`), "utf8"); }
+async function source(name) { return readFile(join(workflowsDir, `${name}.ts${name === "atta-task" ? ".tmpl" : ""}`), "utf8"); }
 function metadata(text, directive) { return text.match(new RegExp(`^// @${directive}: (.+)$`, "m"))?.[1]; }
 
 function result(output = "ok", ok = true) {
@@ -190,8 +190,9 @@ test("managed package wiring preserves the staged activation boundary", async ()
   const setup = await readFile(join(root, ".chezmoiscripts/run_onchange_after_30-setup-pi.sh.tmpl"), "utf8");
   assert.match(setup, /Public Pi settings SHA-256:/);
   assert.match(setup, /Private Pi settings SHA-256:/);
-  assert.match(setup, /pi update --extension[\s\S]*herdr integration install pi/);
-  assert.doesNotMatch(setup, /pi update --extensions\b/);
+  assert.match(setup, /pi_bin="\$HOME\/\.local\/bin\/pi"/);
+  assert.match(setup, /"\$pi_bin" update --extension "\$package"[\s\S]*herdr integration install pi/);
+  assert.doesNotMatch(setup, /\bupdate --extensions\b/);
   assert.doesNotMatch(setup, new RegExp(`\\|\\|\\s*(?::|true|echo)|tmux|pi-${"herdr"}|pi-${"cm" + "ux"}|herdr\\s+(?:serve|server|daemon|start-server)|sendStatus`));
 
   const docs = await readFile(join(root, "docs/pi-workflows.md"), "utf8");

@@ -1,9 +1,13 @@
 {{- if eq .chezmoi.os "darwin" -}}
+{{- $work := eq (includeTemplate "workstation-profile" .) "work" -}}
 #!/bin/bash
 
 set -euo pipefail
 
 # Brewfile SHA-256: {{ include "packages/Brewfile" | sha256sum }}
+{{ if $work -}}
+# Work Brewfile SHA-256: {{ include "packages/Brewfile.work" | sha256sum }}
+{{ end -}}
 source /tmp/chezmoi-utils.sh
 printf "${green}[10 - macOS packages] ${reset}Install Homebrew manifest\n"
 
@@ -24,6 +28,9 @@ if [[ -n ${XDG_CONFIG_HOME:-} ]]; then
 fi
 install -d -m 700 "$trust_dir"
 "$brew" trust --tap anomalyco/tap
-"$brew" trust --tap datadog-labs/pack
 "$brew" bundle --file="{{ .chezmoi.sourceDir }}/packages/Brewfile"
+{{ if $work -}}
+"$brew" trust --tap datadog-labs/pack
+"$brew" bundle --file="{{ .chezmoi.sourceDir }}/packages/Brewfile.work"
+{{ end -}}
 {{- end -}}
