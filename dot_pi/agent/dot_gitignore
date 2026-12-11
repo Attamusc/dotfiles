@@ -8,6 +8,7 @@ bin/
 
 # Pi runtime files (created when this repo is ~/.pi/agent/)
 git/
+copilot-model-metadata.json
 mcp-cache.json
 mcp-npx-cache.json
 run-history.jsonl
