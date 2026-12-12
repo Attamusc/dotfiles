@@ -279,7 +279,17 @@ test("fleet routes GPT producers to independent Claude reviewers", () => {
 
   const settings = JSON.parse(readManagedPiFile("settings.json"));
   assert.equal(settings.defaultProvider, providers.gpt);
-  assert.equal(settings.defaultModel, solModel);
+  assert.equal(parseAgent("planner.md").thinking, "high");
+  if (runningFromSource) {
+    const privateSettings = join(sourceTreeRoot, ".data-private", "pi", "agent", "settings.json");
+    const overrides = existsSync(privateSettings) ? JSON.parse(readFileSync(privateSettings, "utf8")) : {};
+    assert.equal(settings.defaultModel, overrides.defaultModel ?? solModel);
+    assert.equal(settings.defaultThinkingLevel, overrides.defaultThinkingLevel ?? "high");
+  } else {
+    // Applied settings may contain machine-local interactive defaults.
+    assert.match(settings.defaultModel, /^\S+$/);
+    assert.match(settings.defaultThinkingLevel, /^(off|minimal|low|medium|high|xhigh|max)$/);
+  }
 });
 
 test("managed compaction raises the reserve only for Copilot GPT-6.2 Sol", () => {
