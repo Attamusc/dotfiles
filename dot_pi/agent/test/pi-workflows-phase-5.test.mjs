@@ -191,7 +191,8 @@ test("managed package wiring preserves the staged activation boundary", async ()
   assert.match(setup, /Public Pi settings SHA-256:/);
   assert.match(setup, /Private Pi settings SHA-256:/);
   assert.match(setup, /pi_bin="\$HOME\/\.local\/bin\/pi"/);
-  assert.match(setup, /"\$pi_bin" update --extension "\$package"[\s\S]*herdr integration install pi/);
+  assert.match(setup, /"\$pi_bin" update --extension "\$package"/);
+  assert.doesNotMatch(setup, /herdr/i);
   assert.doesNotMatch(setup, /\bupdate --extensions\b/);
   assert.doesNotMatch(setup, new RegExp(`\\|\\|\\s*(?::|true|echo)|tmux|pi-${"herdr"}|pi-${"cm" + "ux"}|herdr\\s+(?:serve|server|daemon|start-server)|sendStatus`));
 

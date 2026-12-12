@@ -1,6 +1,6 @@
 ---
 name: control-cli
-description: "Select an existing host capability for bounded CLI execution and require approval, lifecycle ownership, and exit evidence. Use for controlled commands, visible interactive Pi agents, native Rex CLI agent peers, persistent Herdr peers, or repeatable saved pipelines."
+description: "Select an existing host capability for bounded CLI execution and require approval, lifecycle ownership, and exit evidence. Use for controlled commands, visible interactive Pi agents, native Rex CLI agent peers, or repeatable saved pipelines."
 ---
 
 # Control CLI
@@ -14,12 +14,11 @@ Classify the requested interaction before launch and use exactly one approved ow
 | Need | Existing owner | If unavailable |
 |---|---|---|
 | ordinary command | Pi `bash` + `command-safety` | `unsupported` |
-| visible interactive Pi agent | `pi-interactive-subagents` on the selected host (Rex in Rex, Herdr in Herdr) | `unsupported` |
+| visible interactive Pi agent | `pi-interactive-subagents` on the selected host | `unsupported` |
 | native Rex CLI agent peer | Rex's native CLI, including panes/tabs, messaging and waits | `unsupported` |
-| persistent Herdr agent peer | Herdr's native agent surface | `unsupported` |
 | repeatable saved pipeline | `pi-workflows` after its activation gate | use direct checks or `unsupported` |
 
-Use Rex first for work in Rex. Honor an explicit native Rex request with Rex, including live Copilot CLI peers; do not substitute Herdr or restrict the request to fixtures. Load the `rex` skill and installed CLI guide before choosing commands.
+Use Rex for new Pi workstation workflows on macOS and Fedora, including Fedora as a primary workstation or a Mac-driven Rex Server. Leave existing sessions with their actual host. Honor an explicit native Rex request with Rex, including live Copilot CLI peers; do not substitute Herdr or restrict the request to fixtures. Load the `rex` skill and installed CLI guide before choosing commands.
 
 Do not improvise a substitute runtime. A repository-native checked-in test may be run as an ordinary command, but its processes remain owned by Pi `bash` and its declared timeout. If the request needs terminal interaction that none of the approved owners provides, report `unsupported` and explain the missing capability.
 
@@ -53,7 +52,7 @@ Use Pi `bash` with the declared `cwd` and timeout. Retain only the bounded comma
 
 ### Visible interactive Pi agent
 
-Use `pi-interactive-subagents` with `interactive: true`; Herdr owns the visible surface and process lifecycle. Record the returned run identity and session identity so later interrupt, terminate, resume, status, and completion evidence remain correlated to the same run.
+Use `pi-interactive-subagents` with `interactive: true`; the actual terminal host owns the visible surface and process lifecycle. Record the returned run identity and session identity so later interrupt, terminate, resume, status, and completion evidence remain correlated to the same run.
 
 Use interruption and termination according to the owner contract:
 
@@ -73,7 +72,7 @@ A settled turn with an assessed reply does not imply process exit. If the user a
 
 ### Persistent Herdr agent peer
 
-Use Herdr's native agent surface for a named, retained Herdr collaborator, not `pi-interactive-subagents` or an invented process/session/attention owner. Ensure approval covers the named pane/process target and effects before starting; do not change focus merely to retrieve output. Record the Herdr identity; designate exactly one submitter and allow exactly one outstanding prompt for that peer. Submission acknowledgement is only `submitted`: an observed post-submission `working` for that identity permits later settlement and bounded-answer assessment; an immediately observed post-submission `blocked` is valid without prior `working` and always pauses for human input. Do not treat `blocked` as settled or submit another prompt while it remains outstanding. A standalone wait may match preexisting idle; idle alone does not establish turn correlation or answer quality. Read a bounded settled answer without marking the human-facing seen state, and assess it against the task before claiming a useful result. On timeout, blocked trust/permission, changed identity, or ambiguous output, stop and report the evidence gap; do not auto-replay, replace the process, or accept a prompt.
+Only to continue an existing Herdr peer in its current session, use Herdr's native agent surface for a named, retained Herdr collaborator, not `pi-interactive-subagents` or an invented process/session/attention owner. Ensure approval covers the named pane/process target and effects before starting; do not change focus merely to retrieve output. Record the Herdr identity; designate exactly one submitter and allow exactly one outstanding prompt for that peer. Submission acknowledgement is only `submitted`: an observed post-submission `working` for that identity permits later settlement and bounded-answer assessment; an immediately observed post-submission `blocked` is valid without prior `working` and always pauses for human input. Do not treat `blocked` as settled or submit another prompt while it remains outstanding. A standalone wait may match preexisting idle; idle alone does not establish turn correlation or answer quality. Read a bounded settled answer without marking the human-facing seen state, and assess it against the task before claiming a useful result. On timeout, blocked trust/permission, changed identity, or ambiguous output, stop and report the evidence gap; do not auto-replay, replace the process, or accept a prompt.
 
 A settled turn leaves the peer process retained for the agreed window. Report the retained pane as an outstanding resource, not as process exit or Pi-child completion. Closing it requires separate approval for the exact identity; Herdr owns removal and must provide removal/exit proof. A close request alone is not proof, and an unrelated or human-created pane must never be closed.
 

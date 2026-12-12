@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-08-19
 **Supersedes:** The external `pi-herdr` reporter decisions in ADR-0001 and ADR-0002
-**Superseded by:** —
+**Superseded by:** [ADR-0011](0011-rex-only-workstation.md) for bootstrap on macOS and Fedora; the ownership rules below apply only to existing Herdr sessions.
 **Related:** [ADR-0009](0009-rex-primary-pi-terminal-on-macos.md) (terminal host ownership)
 
 ## Context

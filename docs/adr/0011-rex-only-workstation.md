@@ -13,4 +13,12 @@ Rex owns its sessions, tabs, panes, and agent processes. Use its native controls
 
 The target is Rex-only; the rollout is incomplete. [ADR-0009](0009-rex-primary-pi-terminal-on-macos.md) still governs host detection and ownership during migration. Existing Herdr sessions stay in Herdr, with [ADR-0007](0007-herdr-managed-pi-integration.md) governing their Pi integration. Do not force a global backend to make an existing session appear to run in Rex.
 
-Retire the remaining Herdr bootstrap and fleet controls only after verifying their replacements on the affected hosts. In particular, the macOS pilot did not establish Fedora readiness. Verify fresh startup, a real Pi child, detach and reattach, and targeted reload and restart without disturbing unrelated sessions before removing those paths.
+### Fedora workstation and server — amendment, 2026-12-12
+
+Fedora 44 is both a primary interactive workstation and a persistent Rex Server host driven from the Mac. Use Rex for both roles. Remove Herdr provisioning from the managed bootstrap on both platforms. Keep Rex installation and service ownership separate from dotfiles; a normal apply must not reconfigure a running server or its Mac connection.
+
+This changes the previous sequencing: source retirement does not require a live Fedora cutover first. Before deployment and machine cleanup, verify fresh local startup, a real Pi child, Mac reconnect to the same Fedora session, and current-session reload using the [Fedora checklist](../fedora-smoke-checks.html). Existing sessions and the separate Codespaces migration are outside this change.
+
+## Fleet controls — amendment, 2026-12-12
+
+Retire bulk Pi reload and restart on both hosts without a replacement. Neither is a cutover requirement. Rex API 31 targets a pane, not the foreground Pi process and conversation at the instant of delivery. A preflight check cannot close that gap. Keep Pi's native `/reload` for the current session and read-only Rex inventory. Restart individual sessions manually when needed. See the [cutover plan](../rex-cutover.md) for the two-pane experiment.

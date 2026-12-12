@@ -4,7 +4,7 @@ set -euo pipefail
 
 # Public Pi settings SHA-256: {{ include ".data/pi/agent/settings.json" | sha256sum }}
 # Private Pi settings SHA-256: {{ $private := joinPath .chezmoi.sourceDir ".data-private/pi/agent/settings.json" }}{{ if stat $private }}{{ include ".data-private/pi/agent/settings.json" | sha256sum }}{{ else }}absent{{ end }}
-printf '[30 - Pi integration] Reconcile pinned Git packages and Herdr integration\n'
+printf '[30 - Pi integration] Reconcile pinned Git packages\n'
 
 command -v gh >/dev/null 2>&1 || {
   echo "GitHub CLI is required to reconcile private Pi packages." >&2
@@ -24,13 +24,11 @@ if [ -x /opt/homebrew/bin/brew ]; then
 elif [ -x /usr/local/bin/brew ]; then
   brew=/usr/local/bin/brew
 else
-  echo "Homebrew is required to resolve Herdr." >&2
+  echo "Homebrew is required to resolve mise." >&2
   exit 1
 fi
-brew_prefix=$("$brew" --prefix)
 mise_prefix=$("$brew" --prefix mise)
 mise_bin="$mise_prefix/bin/mise"
-herdr_bin="$brew_prefix/bin/herdr"
 {{ else if and (eq .chezmoi.os "linux") (eq .chezmoi.osRelease.id "fedora") (eq .chezmoi.osRelease.versionID "44") -}}
 mise_bin="$HOME/.local/bin/mise"
 {{ else -}}
@@ -54,12 +52,6 @@ pi_bin="$HOME/.local/bin/pi"
   exit 1
 }
 export PATH="$HOME/.local/bin:$PATH"
-{{ if eq .chezmoi.os "darwin" -}}
-[[ -x "$herdr_bin" ]] || {
-  echo "Herdr executable is missing." >&2
-  exit 1
-}
-{{ end -}}
 
 # Leave unpinned checkouts and their local lockfiles to a separately approved update.
 pinned_git_packages=$(
@@ -86,9 +78,4 @@ PY
 while IFS= read -r package; do
   GIT_TERMINAL_PROMPT=0 "$mise_bin" exec -- "$pi_bin" update --extension "$package" </dev/null
 done <<< "$pinned_git_packages"
-{{ if eq .chezmoi.os "darwin" -}}
-"$mise_bin" exec -- "$herdr_bin" integration install pi
-{{ else -}}
-"$mise_bin" exec -- herdr integration install pi
-{{ end -}}
-printf '[30 - Pi integration] Pinned Git packages reconciled; Herdr-managed Pi integration installed\n'
+printf '[30 - Pi integration] Pinned Git packages reconciled\n'

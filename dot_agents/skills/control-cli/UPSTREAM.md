@@ -23,7 +23,7 @@ This skill adapts Cursor Team Kit's `control-cli` skill into a capability-select
 ## Local deviations
 
 - Removed runtime and harness construction. The adaptation never creates a PTY, daemon, pane manager, process supervisor, status reporter, session store, or transcript store.
-- Removed upstream multiplexer ownership and all fallback multiplexer guidance. Rex is preferred in a native Rex terminal; Herdr owns Herdr terminals. Explicit native Rex CLI collaboration uses Rex without a Herdr bridge or fixture restriction.
+- Removed upstream multiplexer ownership and all fallback multiplexer guidance. Use Rex for new Pi workstation workflows on macOS and Fedora, including Fedora as a primary workstation or a Mac-driven Rex Server. Leave existing sessions with their actual host. Explicit native Rex CLI collaboration uses Rex without a Herdr bridge or fixture restriction.
 - Removed temporary PTY scripts, direct key injection, screen capture, inspector recipes, recording, and transcript duplication.
 - Replaced harness selection with a closed capability table. Missing approved capabilities produce `unsupported` rather than an improvised runtime.
 - Added a mandatory preflight declaring the exact invocation, target, mutation, timeout or stopping condition, capture boundary, cleanup owner, and evidence path.

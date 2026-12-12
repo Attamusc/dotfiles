@@ -17,10 +17,36 @@ SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/workstation-readiness.py
 
 class ReadinessTests(unittest.TestCase):
     def setUp(self):
+        # macOS /var and /tmp aliases must not add a hop to symlink-limit fixtures.
+        canonical_tmp = patch.object(tempfile, 'tempdir', os.path.realpath(tempfile.gettempdir()))
+        canonical_tmp.start()
+        self.addCleanup(canonical_tmp.stop)
         if SCRIPT.exists():
             spec = importlib.util.spec_from_file_location('readiness', SCRIPT)
             self.module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(self.module)
+
+    def test_terminal_requirement_by_platform(self):
+        m = self.module
+        with tempfile.TemporaryDirectory() as temp:
+            release = Path(temp) / 'os-release'
+            release.write_text('ID=fedora\nVERSION_ID=44\n')
+            for system in ('Darwin', 'Linux'):
+                with self.subTest(system=system):
+                    for rex_present in (False, True):
+                        def status(name, path, roots):
+                            self.assertNotEqual(name, 'herdr')
+                            return 'missing' if name == 'rex' and not rex_present else 'present'
+
+                        with patch.object(m, 'command_status', side_effect=status):
+                            report = m.observe(temp, temp, system, temp, str(release))
+                        self.assertEqual(report['schema_version'], 2)
+                        self.assertEqual(m.exit_status(report), int(not rex_present))
+                        checks = {check['id']: check for check in report['checks']}
+                        self.assertEqual(checks['command.rex']['class'], 'required')
+                        self.assertEqual(checks['manual.rex']['status'], 'manual')
+                        self.assertNotIn('command.herdr', checks)
+                        self.assertNotIn('manual.herdr', checks)
 
     def test_report_contract(self):
         self.assertTrue(SCRIPT.is_file(), 'readiness implementation missing')
@@ -30,7 +56,7 @@ class ReadinessTests(unittest.TestCase):
         report = module.observe('/synthetic/home', '', 'Darwin', '/synthetic/repo')
         self.assertEqual(report['baseline'], 'blocked')
         self.assertEqual(report['checks'][0], dict(id='host.platform', **{'class': 'required'}, status='present', reason='supported-platform'))
-        expected_ids = ['host.platform'] + ['command.' + name for name in 'herdr nvim hx pi opencode copilot gh jj just tv mosh spin go cargo rustc node npm npx chezmoi mise pup'.split()] + ['optional-lsp.' + name for name in 'typescript-language-server tsc pi-lsp-rust-analyzer ruby ruby-lsp'.split()] + ['manual.' + name for name in 'compatibility pi-packages herdr lsp credentials editor'.split()]
+        expected_ids = ['host.platform'] + ['command.' + name for name in 'rex nvim hx pi opencode copilot gh jj just tv mosh spin go cargo rustc node npm npx chezmoi mise pup'.split()] + ['optional-lsp.' + name for name in 'typescript-language-server tsc pi-lsp-rust-analyzer ruby ruby-lsp'.split()] + ['manual.' + name for name in 'compatibility pi-packages rex lsp credentials editor'.split()]
         self.assertEqual([check['id'] for check in report['checks']], expected_ids)
         self.assertEqual(set(report), {'schema_version', 'scope', 'baseline', 'runtime', 'checks'})
         self.assertTrue(all(set(check) == {'id', 'class', 'status', 'reason'} for check in report['checks']))
@@ -43,7 +69,7 @@ class ReadinessTests(unittest.TestCase):
             home, repo, binaries = [root / name for name in ('home', 'repo', 'bin')]
             for directory in (home, repo, binaries):
                 directory.mkdir()
-            for name in m.REQUIRED:
+            for name in ['herdr'] + m.REQUIRED:
                 candidate = binaries / name
                 candidate.write_text('SECRET_CANARY never execute')
                 candidate.chmod(0o700)
@@ -71,7 +97,7 @@ class ReadinessTests(unittest.TestCase):
                 self.assertEqual(m.exit_status(report), 0)
                 self.assertEqual(report['checks'][21]['status'], 'not-applicable')
                 text = m.render(report)
-                self.assertTrue(text.startswith('Workstation readiness v1 (observational)\n'))
+                self.assertTrue(text.startswith('Workstation readiness v2 (observational)\n'))
                 self.assertTrue(text.endswith('baseline=clear runtime=unverified\n'))
                 self.assertEqual(json.loads(m.render(report, True)), report)
                 self.assertLess(len(m.render(report, True).encode()), 16385)
@@ -238,7 +264,7 @@ class ReadinessTests(unittest.TestCase):
                     self.assertEqual(m.observe(temp, path, 'Darwin', temp)['baseline'], 'inconclusive')
                 inspect.assert_not_called()
             def optional_unknown(name, path, roots):
-                return 'present' if name in m.REQUIRED else 'unknown'
+                return 'present' if name in ['rex'] + m.REQUIRED else 'unknown'
             with patch.object(m, 'command_status', side_effect=optional_unknown):
                 self.assertEqual(m.observe(temp, temp, 'Darwin', temp)['baseline'], 'clear')
 
@@ -326,9 +352,9 @@ class ReadinessTests(unittest.TestCase):
     def test_exact_human_snapshot_and_help(self):
         m = self.module
         report = m.observe('/synthetic/home', '', 'Darwin', '/synthetic/repo')
-        expected = '''Workstation readiness v1 (observational)
+        expected = '''Workstation readiness v2 (observational)
 host.platform required present supported-platform
-command.herdr required missing no-executable-candidate
+command.rex required missing no-executable-candidate
 command.nvim required missing no-executable-candidate
 command.hx required missing no-executable-candidate
 command.pi required missing no-executable-candidate
@@ -356,7 +382,7 @@ optional-lsp.ruby optional missing no-executable-candidate
 optional-lsp.ruby-lsp optional missing no-executable-candidate
 manual.compatibility manual manual manual-verification
 manual.pi-packages manual manual manual-verification
-manual.herdr manual manual manual-verification
+manual.rex manual manual manual-verification
 manual.lsp manual manual manual-verification
 manual.credentials manual manual manual-verification
 manual.editor manual manual manual-verification
@@ -364,7 +390,7 @@ baseline=blocked runtime=unverified
 '''
         self.assertEqual(m.render(report), expected)
         parsed = json.loads(m.render(report, True))
-        self.assertEqual({key: value for key, value in parsed.items() if key != 'checks'}, {'schema_version': 1, 'scope': 'filesystem-only', 'baseline': 'blocked', 'runtime': 'unverified'})
+        self.assertEqual({key: value for key, value in parsed.items() if key != 'checks'}, {'schema_version': 2, 'scope': 'filesystem-only', 'baseline': 'blocked', 'runtime': 'unverified'})
         for flag in ('--help', '-h'):
             output, error = io.StringIO(), io.StringIO()
             with patch.object(m, 'observe', side_effect=AssertionError('observation forbidden')), contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
@@ -398,7 +424,7 @@ baseline=blocked runtime=unverified
             (home / '.pi/settings.json').write_text('CONTENT_SECRET_CANARY')
             (home / '.gitconfig.local').write_text('CONTENT_SECRET_CANARY')
             os.mkfifo(home / '.localrc')
-            for name in m.REQUIRED:
+            for name in ['herdr'] + m.REQUIRED:
                 (binaries / name).write_text('CONTENT_SECRET_CANARY')
                 (binaries / name).chmod(0o700)
             def manifest():

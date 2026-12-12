@@ -1,4 +1,4 @@
-# Observational workstation readiness, v1
+# Observational workstation readiness, v2
 
 ## Decision and scope
 
@@ -28,18 +28,20 @@ infer supported native LSP artifacts from OS support.
 ## Exact checks and authorities
 
 Emit checks in this order; expand command rows in the order shown. IDs and
-classification are fixed in schema v1.
+classification are fixed in the in-progress schema v2. V2 replaces the Herdr
+rows with Rex rows on both macOS and Fedora 44.
 
 | IDs | Class | Observation / source of truth |
 |---|---|---|
 | `host.platform` | required | Darwin => present; Linux with `ID=fedora`, `VERSION_ID=44` => present; readable other identity => unsupported; unreadable/malformed identity => unknown. README supported targets and `.github/copilot-instructions.md`. |
-| `command.<name>` for `herdr nvim hx pi opencode copilot gh jj just tv mosh spin go cargo rustc node npm npx` | required | Executable candidate on inspected PATH. Exact focused-smoke command set from README (deduplicate nvim). |
+| `command.rex` | required | Executable candidate on inspected PATH. ADR-0011 sets Rex as the target. |
+| `command.<name>` for `nvim hx pi opencode copilot gh jj just tv mosh spin go cargo rustc node npm npx` | required | Executable candidate on inspected PATH. Exact focused-smoke command set from README (deduplicate nvim). |
 | `command.chezmoi`, `command.mise` | required | Same observation; bootstrap/apply and runtime authorities in README. |
 | `command.pup` | optional | Same observation on Darwin; not-applicable elsewhere. macOS-only package exception; never a shared-baseline failure. |
 | `optional-lsp.<name>` for `typescript-language-server tsc pi-lsp-rust-analyzer ruby ruby-lsp` | optional | Same PATH observation only; README optional LSP policy and ADR-0008. Dedicated Ruby launch configuration need not expose ruby-lsp on PATH. Missing is not a broken installation verdict. |
 | `manual.compatibility` | manual | Compatible installed versions, runtime ownership and native build prerequisites unverified. |
 | `manual.pi-packages` | manual | Configured pins, installed revisions, activation, workflows and MCP readiness unverified. |
-| `manual.herdr` | manual | Managed integration, pane Session identity/status and detach/reattach unverified. |
+| `manual.rex` | manual | Real Pi startup and child completion, reconnect to the same Rex session, and current-session reload are unverified. |
 | `manual.lsp` | manual | Native artifact integrity, selected runtime environment and actual language requests unverified. |
 | `manual.credentials` | manual | Git/gh/provider authentication unverified. |
 | `manual.editor` | manual | Neovim headless startup unverified. |
@@ -51,15 +53,15 @@ remain install authorities, not a generated command inventory.
 separately at `~/.local/bin/pi` on both platforms.
 `.data/pi/agent/settings.json` owns public package declarations;
 `dot_config/pi-lsp/runtimes.json` owns optional native artifact pins.
-These are source references, **not runtime input files** in v1. No installed
+These are source references, **not runtime input files** in v2. No installed
 version/pin-match claim is possible within this allowlist.
 
 `docs/pi-workflows.md` separates source pin, reconciliation and fresh-process
 activation. See the README for standalone Pi installation and the Fedora
 release pin.
-ADR-0009 makes Rex primary on macOS and retains the Herdr bootstrap path.
-ADR-0007 requires the managed Pi integration in Herdr, not a generated file or
-executable-presence heuristic. ADR-0008's initial TS-only slice is
+ADR-0011 sets the Rex-only target. Fedora 44 is both a primary workstation and
+a persistent Rex Server host accessed from a Mac. PATH discovery proves neither
+role; see [Fedora smoke checks](fedora-smoke-checks.html). ADR-0008's initial TS-only slice is
 historical; current README describes Rust/Ruby, still optional.
 
 ## Input, filesystem and privacy boundary
@@ -118,20 +120,20 @@ non-mutation means no deliberate filesystem changes, not an atime guarantee.
 
 ## Stable output and exit contract
 
-Human header is `Workstation readiness v1 (observational)` followed by one line
+Human header is `Workstation readiness v2 (observational)` followed by one line
 per check: `<id> <class> <status> <reason>`. Final line:
 `baseline=<clear|blocked|inconclusive> runtime=unverified`.
 JSON is one UTF-8 object plus newline; no progress text. Exact shape:
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "scope": "filesystem-only",
   "baseline": "inconclusive",
   "runtime": "unverified",
   "checks": [
     {"id": "host.platform", "class": "required", "status": "present", "reason": "supported-platform"},
-    {"id": "command.herdr", "class": "required", "status": "unknown", "reason": "inspection-incomplete"}
+    {"id": "command.rex", "class": "required", "status": "unknown", "reason": "inspection-incomplete"}
   ]
 }
 ```
@@ -211,10 +213,11 @@ Both downstream changes need independent Claude-seat review under parent policy.
 Only the user, with separately approved commands, can establish installed
 versions/ownership, `pi list`, package activation and eight retained workflows,
 provider authentication, native LSP requests, Neovim startup, and a real Pi child
-inside Herdr with managed Session identity/status and SSH detach/reattach.
+in Rex on macOS and Fedora. The Fedora checklist also requires reconnecting
+from Mac to the same Fedora-hosted Rex session and reloading only the current Pi session.
 Fresh terminal/fresh Pi is necessary after environment changes. macOS must be
 verified on actual macOS; synthetic Darwin fixtures prove report policy only.
-No second Herdr manager/reporter or tmux fallback is introduced.
+No second lifecycle manager or tmux fallback is introduced.
 
 Specification source revision: `9d7be0a`. Evidence here is bounded inspection of
 public README/manifests/settings, ADR-0006–0008, workflow docs and existing helper

@@ -23,7 +23,7 @@ This skill adapts Cursor Team Kit's `verify-this` skill into the verification fr
 
 - Replaced the upstream baseline/treatment-only workflow with a definition-driven, bounded check manifest that supports changes, claims, features, commands, and integrations.
 - Added selection and validation of one trusted project verification definition. Missing definitions permit only repository-evidenced generic checks and force an incomplete-coverage verdict.
-- Delegated affected-scope analysis to `blast-radius`, live execution to `control-cli`, and contract comparison to `verify-integration` rather than duplicating those capabilities.
+- Delegated affected-scope analysis to `blast-radius`, live execution to `control-cli`, and contract comparison to `verify-integration` rather than duplicating those capabilities. New workstation checks use Rex on macOS and Fedora; existing sessions stay with their actual host.
 - Added explicit safety classes, host capabilities, timeouts or stopping conditions, pass signals, failure interpretations, evidence retention, and cleanup obligations before execution.
 - Replaced the upstream three-verdict text format with the canonical Markdown report and `PASS`, `FAIL`, or `INCOMPLETE` semantics.
 - Added terminal statuses for every planned check and explicit `measured`, `observed`, `agent-reported`, or `unverified` evidence grades. Agent-reported and unverified evidence cannot support a pass.

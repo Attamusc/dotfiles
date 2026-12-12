@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-12-06
-**Amended by:** [ADR-0011](0011-rex-only-workstation.md) (Rex-only target; host ownership below applies during migration)
+**Amended by:** [ADR-0011](0011-rex-only-workstation.md) (Rex on macOS and Fedora; the Herdr bootstrap below is historical, but existing sessions retain their owner)
 **Supersedes:** [ADR-0006](0006-herdr-is-the-sole-supported-multiplexer.md)
 **Related:** [ADR-0007](0007-herdr-managed-pi-integration.md), [Rex workstation pilot](../rex-workstation-pilot.md)
 

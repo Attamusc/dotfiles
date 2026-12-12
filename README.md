@@ -17,13 +17,20 @@ Other Linux distributions, older Fedora releases, Windows bootstrap,
 Codespaces, and Linuxbrew are unsupported. Bootstrap stops before applying
 files on an unsupported platform.
 
-Use Rex first when working in a native Rex terminal on macOS. Pi's pinned
-subagent backend uses Rex there and Herdr in Herdr terminals. Herdr remains the
-shared macOS/Fedora bootstrap path. See
-[ADR-0009](docs/adr/0009-rex-primary-pi-terminal-on-macos.md) for terminal
-ownership. tmux is an interactive terminal tool, not an agent fallback.
+New Pi workflows target [Rex only](docs/adr/0011-rex-only-workstation.md).
+Both macOS and Fedora 44 use Rex. Fedora is a local workstation and a
+Rex Server host for the Mac. The [cutover](docs/rex-cutover.md) no longer
+provisions Herdr or its Pi integration. Existing sessions
+remain with their [native host](docs/adr/0009-rex-primary-pi-terminal-on-macos.md).
+tmux is an interactive terminal tool, not an agent fallback.
 
 ## Before bootstrap
+
+Install Rex separately on both hosts. Open a native Rex terminal on macOS.
+On Fedora, keep the existing Rex Server installation and connection if already
+configured. For a new machine see the [Fedora setup and verification steps](docs/rex-cutover.md#4-fedora-workstation-and-rex-server).
+Check `command -v rex` on each machine. Bootstrap deploys the shared Lua
+configuration, not the Rex binary, server service, credentials or Mac host entry.
 
 The `Attamusc/pi-lsp` repository is private. Authenticate Git and GitHub CLI
 before running the dotfiles installer on a new host, using an account that can
@@ -77,7 +84,7 @@ lifecycle:
 4. Apply managed files.
 5. Install the mise-managed language toolchain and Spin.
 6. Activate Bob's stable Neovim and install the pinned standalone Pi release on Fedora.
-7. Reconcile pinned Pi packages and install Herdr's managed Pi integration.
+7. Reconcile pinned Pi packages independently of the terminal host.
 
 Package-manager, download, checksum, and command-verification failures stop the
 responsible stage. Re-running `./install.sh` resumes the idempotent stages.
@@ -108,31 +115,23 @@ The shared workflow includes:
 
 - Shell: `zsh`, Sheldon, Starship, zoxide
 - Core CLI: bat, eza, fd, fzf, ripgrep, jq, just, tree, curl, wget, Spin
-- Terminal/editor: Herdr, tmux, TPM, Bob-managed Neovim, Helix
+- Terminal/editor: Rex, tmux, TPM, Bob-managed Neovim, Helix
 - Version control: Git, gh, jj, delta, tig, ghq, git-filter-repo, lazygit, jjui
 - Agents: Pi, OpenCode, Copilot CLI
 - Runtime: mise-managed Go, Node, npm, npx, Rust, Cargo, and rustc
 - Remote shell: mosh
 
-### Herdr project launcher
+### Project launchers
 
-Press **Ctrl+B, then F** to find a local project with Television. The
-`herdr-project` script combines the same `ghq list -p` project list as `cdr`
-with `chezmoi source-path`, so dotfiles are included even outside the project root.
-Duplicate paths appear only once.
-Selecting a project focuses an existing workspace with a pane in that repository,
-including its subdirectories, or creates a workspace rooted there. Esc cancels.
-Projects with the same directory name are matched by path, not label.
-
-Clone projects with `ghq get owner/repo` to include them in the picker. The
-launcher runs inside Herdr and uses its current session, including named sessions.
-The popup runs through `mise exec` so a long-lived server doesn't use stale tool
-paths after an upgrade.
+In Rex, **Ctrl+B, then F** opens or switches to a checkout, **Ctrl+B, then P**
+opens the Spin picker, and **Ctrl+B, then O** starts a workspace. See the
+[Rex workstation guide](docs/rex-workstation-pilot.md) for layouts and shortcuts.
 
 ### Package authority
 
 | Capability | macOS | Fedora 44 |
 |---|---|---|
+| Pi terminal host | Rex app (separate install) | Rex CLI and Server (separate install) |
 | Native terminal tools | Homebrew | DNF |
 | Go, Node, and Rust | mise | mise |
 | Spin | mise Go backend | mise Go backend |
@@ -259,57 +258,17 @@ Neither the global Ruby gem set nor the ordinary Rust default is changed.
 Pi on an existing Codespace without applying these dotfiles remotely. See
 [setup, SSH trust, and disconnect instructions](docs/herdr-codespaces.md).
 
-## Restart idle Pi peers in Herdr
+## Reload Pi in the current session
 
-`pi-restart-all` previews idle/done Pi peers;
-`pi-restart-all --apply --confirm-empty-editors` restarts those peers sequentially.
-Run inside Herdr with `HERDR_ENV=1` and `HERDR_PANE_ID` set. The calling pane is always excluded. Restrict an approved
-batch with repeatable `--pane 'w1:p1'` arguments on both preview and apply.
-Every selected peer is preflighted before any quit; apply rechecks each identity.
+Run `/reload` in the Pi session you want to update. If a change requires a
+restart, finish or save your work and restart that session individually.
+On macOS, [Rex Pi inventory](dot_local/bin/executable_rex-pi-inventory) is
+read-only. It cannot tell you whether another session has an unsent draft.
 
-Use apply under supervision: a failure can leave a peer at its shell, requiring
-manual recovery.
-
-Before applying, confirm that target sessions are at normal chat prompts with
-empty input editors. Herdr cannot inspect unsent drafts: pasting `/quit` into
-a draft could submit it instead of quitting. The helper requires your explicit
-`--confirm-empty-editors` acknowledgement and never clears input buffers.
-
-Herdr alone submits `/quit` and starts Pi in the same pane with the exact saved
-`--session` path. A read-only local `ps -p PID -o pid=` check supplements Herdr's
-foreground snapshot: the original shell/cwd must return and the old PID must
-be absent before startup. Within that same exit deadline, the helper also waits
-for Herdr to clear the old agent/session record and for its name lookup to report
-`agent_not_found`. Process exit alone does not prove that Herdr released the name.
-Background/suspended processes and ambiguous errors
-stop the run; no signals, trust approvals, layout changes, or automatic retries
-are used. All Herdr and ps queries are local to the inherited server context;
-there is no `--machine` support. Exit, start, and readiness stages default to
-30 seconds each (`--timeout` overrides the stage deadline). Transient foreground
-children from prompt hooks or startup are waited out; actions still require a
-verified single foreground process. Session paths containing spaces or shell
-metacharacters are rejected before quitting because Herdr's shell quoting has
-not been verified here.
-
-This resumes the saved conversation with currently installed configuration,
-not invisible original process-only flags or restrictions. Each restarted agent
-is named `restart-<16 hex digits>`; any original agent name is not preserved.
-Default mode includes every eligible Pi peer; it cannot identify persistent
-controlled peers or name-based coordination. Review the preview before every
-apply. If those peers are present, use a `--pane` allowlist containing only the
-standalone sessions you intend to restart. Do not select controlled or
-name-coordinated peers. Session contents are never read. On failure, inspect the
-reported stage, completed count, and recovery identity before taking manual
-action: a failed or timed-out submission may have occurred. Native Herdr errors
-include the exit status and bounded, escaped code/message fields; unrelated
-response fields and unstructured stderr are not dumped.
-Preview is not a reservation, and apply fails closed if an identity changes.
-
-Fixture-only smoke check (stubs both Herdr and ps; no live session queries):
-
-```sh
-python3 tests/herdr/test-pi-restart-all.py
-```
+The [Rex cutover](docs/rex-cutover.md) retires `/reload-all` and `pi-restart-all`
+on both platforms. Review the four retired files in `.chezmoiremove` before
+applying, especially if you customized your installed copies. Running Pi
+sessions keep already-loaded extensions until you reload or restart them.
 
 ## Preview and apply
 
@@ -364,7 +323,7 @@ observations are clear; exit 1 means missing/unsupported; exit 2 means inconclus
 or an input/internal error. Optional LSP gaps do not fail the baseline.
 
 Presence does not prove compatible versions, configured pins, authentication,
-package activation, server readiness, or working editors/Herdr. Those checks remain
+package activation, server readiness, or working editors and terminal hosts. Those checks remain
 manual. See [the readiness contract](docs/workstation-readiness-contract.md) for
 privacy boundaries, fixed output fields, and limits. Isolated Python startup
 ignores environment/site hooks; a trusted interpreter remains a prerequisite.
@@ -375,7 +334,7 @@ After apply, open a fresh terminal or reconnect over SSH, then run these in that
 new login shell:
 
 ```sh
-command -v herdr nvim hx pi opencode copilot gh jj just tv mosh spin go cargo rustc node npm npx
+command -v rex nvim hx pi opencode copilot gh jj just tv mosh spin go cargo rustc node npm npx
 command -v nvim
 nvim --headless '+qa'
 pi list
@@ -383,11 +342,10 @@ gh auth status --hostname github.com
 if [[ $(uname -s) == Darwin ]]; then command -v pup; fi
 ```
 
-On macOS with Rex, start Pi in a native Rex terminal and open one child agent;
-verify it opens in Rex. For the Herdr bootstrap path, start Pi in Herdr, open a
-child in a visible pane, then detach and reattach. Verify Fedora runtime and
-SSH detach/reattach on the real machine; static portability checks do not test
-terminal lifecycles.
+Start Pi in a native Rex terminal on each host and open a real child. On Fedora,
+verify local use first, then reconnect from the Mac to the same session and
+conversation. Run the [Fedora smoke checks](docs/fedora-smoke-checks.html);
+static portability checks do not test terminal lifecycles.
 
 ## Rollback
 

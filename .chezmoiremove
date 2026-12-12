@@ -1,1 +1,9 @@
 .config/nvim/lua/plugins/pi-hunk-review.lua
+.local/bin/install-herdr-jj-workbench
+.config/herdr-app/jj-workbench-release.json
+.local/bin/pi-restart-all
+.pi/agent/extensions/reload-all/agents.ts
+.pi/agent/extensions/reload-all/index.ts
+.pi/agent/test/reload-all.test.mjs
+.pi/agent/extensions/herdr-session-title/index.ts
+.pi/agent/test/herdr-session-title.test.mjs

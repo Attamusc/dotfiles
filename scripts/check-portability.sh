@@ -386,7 +386,6 @@ gh
 ghq
 git
 git filter-repo
-herdr
 hx
 jj
 jjui
@@ -792,7 +791,6 @@ assert fedora == {
     **shared,
     "bob": "4",
     "ghq": "1",
-    "herdr": "0.9.5",
     "jj": "0.47.1",
     "jjui": "0.10.13",
     "lazygit": "0.66.3",
@@ -838,7 +836,7 @@ PY
   grep -Fq 'commands=(node npm npx go rustc cargo spin)' "$darwin_hook" || \
     fail "macOS mise command baseline is incorrect"
   ! grep -Fq 'commands+=' "$darwin_hook" || fail "macOS mise config claims Fedora tool ownership"
-  grep -Fq 'commands+=(sheldon starship herdr jj ghq tv lazygit jjui bob opencode copilot)' "$fedora_hook" || \
+  grep -Fq 'commands+=(sheldon starship jj ghq tv lazygit jjui bob opencode copilot)' "$fedora_hook" || \
     fail "Fedora mise command baseline is incomplete"
 
   cp "$PUBLIC_SOURCE/$config_template" "$template_backup"
@@ -1128,22 +1126,6 @@ EOF
   printf 'ok: fresh Fedora zsh startup\n'
 }
 
-contains_active_cmux_reference() {
-  local file=$1
-  local relative_path=$2
-  local pattern=$3
-
-  if [[ "$relative_path" == dot_config/herdr/config.toml ]]; then
-    grep -Ei "$pattern" "$file" 2>/dev/null \
-      | grep -Fvx \
-        -e "# Match cmux's spatial navigation: horizontal movement changes tabs;" \
-        -e "# Jump directly to a tab by number, matching cmux's surface selection." \
-      >/dev/null
-    return
-  fi
-  grep -Eiq "$pattern" "$file" 2>/dev/null
-}
-
 check_agent_contract() {
   local settings="$PUBLIC_SOURCE/.data/pi/agent/settings.json"
   local mcp="$PUBLIC_SOURCE/.data/pi/agent/mcp.json"
@@ -1177,7 +1159,7 @@ check_agent_contract() {
   local cmux_heading_probe="$WORK/cmux-heading-probe.md"
   local cmux_uppercase_probe="$WORK/cmux-uppercase-probe.md"
   local cmux_pattern='pi-cmux|CMUX_HOME|skills/cmux|(^|[^[:alnum:]_-])cmux([^[:alnum:]_-]|$)'
-  local relative_path runtime_file update_line herdr_line platform stage rendered
+  local relative_path runtime_file platform stage rendered
 
   [[ -f "$settings" && -f "$mcp" && -f "$PUBLIC_SOURCE/$opencode_template" ]] || \
     fail "missing public agent configuration"
@@ -1200,16 +1182,15 @@ check_agent_contract() {
     fail "cmux remains in an active managed runtime path"
   fi
   while IFS= read -r runtime_file; do
-    relative_path=${runtime_file#"$PUBLIC_SOURCE/"}
-    if contains_active_cmux_reference "$runtime_file" "$relative_path" "$cmux_pattern"; then
+    if grep -Eiq "$cmux_pattern" "$runtime_file"; then
       fail "cmux remains in active managed runtime configuration"
     fi
   done <"$active_runtime_files"
   printf '%s\n' '### Use cmux' >"$cmux_heading_probe"
-  contains_active_cmux_reference "$cmux_heading_probe" dot_pi/agent/AGENTS.md "$cmux_pattern" || \
+  grep -Eiq "$cmux_pattern" "$cmux_heading_probe" || \
     fail "cmux scanner ignores active Markdown headings"
   printf '%s\n' '### Use CMUX' >"$cmux_uppercase_probe"
-  contains_active_cmux_reference "$cmux_uppercase_probe" dot_pi/agent/AGENTS.md "$cmux_pattern" || \
+  grep -Eiq "$cmux_pattern" "$cmux_uppercase_probe" || \
     fail "cmux scanner is case-sensitive"
 
   render_source_template darwin arm64 '' '' "$opencode_template" "$opencode_public"
@@ -1532,12 +1513,12 @@ PY
     fail "Pi hook is not content-addressed to public settings"
   grep -Fq '# Private Pi settings SHA-256:' "$PUBLIC_SOURCE/$hook" || \
     fail "Pi hook is not content-addressed to private settings"
-  grep -Fq '"$mise_bin" exec -- "$herdr_bin" integration install pi' "$darwin_hook" || \
-    fail "macOS Pi hook does not install Herdr-managed Pi integration"
+  local retired_hook
+  for retired_hook in "$PUBLIC_SOURCE"/.chezmoiscripts/*herdr*; do
+    [[ ! -e "$retired_hook" ]] || fail "Herdr installer still present: ${retired_hook##*/}"
+  done
   grep -Fq 'mise_prefix=$("$brew" --prefix mise)' "$darwin_hook" || \
     fail "macOS mise ownership is not Homebrew-derived"
-  grep -Fq '"$mise_bin" exec -- herdr integration install pi' "$fedora_hook" || \
-    fail "Fedora Pi hook does not install Herdr-managed Pi integration"
   grep -Fq 'gh auth status --hostname github.com' "$fedora_hook" || \
     fail "Pi hook does not require authenticated private-package access"
   grep -Fq 'GIT_CONFIG_GLOBAL="$local_git_config" gh auth setup-git' "$fedora_hook" || \
@@ -1548,15 +1529,11 @@ PY
     ! grep -Fq '"$mise_bin" which pi' "$rendered_hook" || \
       fail "Pi hook still asks mise to resolve Pi"
     grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$rendered_hook" || \
-      fail "Herdr integration cannot find standalone Pi on PATH"
+      fail "Pi setup cannot find standalone Pi on PATH"
     grep -Fq '"$mise_bin" exec -- "$pi_bin" --version' "$rendered_hook" || \
       fail "Pi version check does not use the selected binary"
     grep -Fq 'GIT_TERMINAL_PROMPT=0 "$mise_bin" exec -- "$pi_bin" update --extension "$package"' "$rendered_hook" || \
       fail "Pi reconciliation does not use the selected binary noninteractively"
-    update_line=$(grep -n 'update --extension "$package"' "$rendered_hook" | cut -d: -f1)
-    herdr_line=$(grep -n 'integration install pi' "$rendered_hook" | cut -d: -f1)
-    [[ -n "$update_line" && -n "$herdr_line" && "$update_line" -lt "$herdr_line" ]] || \
-      fail "Pinned Pi packages must reconcile before Herdr integration installation"
     ! grep -Fq 'update --extensions' "$rendered_hook" || \
       fail "Pi setup would update unpinned packages"
     ! grep -Eiq 'pi-herdr|pi-cmux|tmux|sendStatus|agent_(start|end)|session_(start|shutdown)' "$rendered_hook" || \
@@ -1616,7 +1593,6 @@ EOF
 exec -- $fake_pi --version
 exec -- $fake_pi update --extension git:github.com/example/pinned@0123456789abcdef0123456789abcdef01234567
 exec -- $fake_pi update --extension git:github.com/example/second@abcdef0123456789abcdef0123456789abcdef01
-exec -- herdr integration install pi
 EOF
   diff -u "$mise_stub_expected" "$mise_stub_log" >/dev/null || \
     fail "Fedora Pi mise execution arguments are incorrect"
@@ -1691,13 +1667,14 @@ check_terminal_host_contract() {
   local adr6="$PUBLIC_SOURCE/docs/adr/0006-herdr-is-the-sole-supported-multiplexer.md"
   local adr7="$PUBLIC_SOURCE/docs/adr/0007-herdr-managed-pi-integration.md"
   local adr9="$PUBLIC_SOURCE/docs/adr/0009-rex-primary-pi-terminal-on-macos.md"
+  local adr11="$PUBLIC_SOURCE/docs/adr/0011-rex-only-workstation.md"
   local agents="$PUBLIC_SOURCE/dot_pi/agent/AGENTS.md"
   local lifecycle_files="$WORK/herdr-lifecycle-files"
   local lifecycle_probe="$WORK/herdr-lifecycle-probe.sh"
   local lifecycle_pattern='systemctl([^#]*)(enable|start)([^#]*)herdr|(^|[;&|[:space:]])herdr[[:space:]]+(serve|server|daemon|start-server)([;&|[:space:]]|$)'
   local relative_path runtime_file
 
-  [[ -f "$adr1" && -f "$adr2" && -f "$adr6" && -f "$adr7" && -f "$adr9" && -f "$agents" ]] || \
+  [[ -f "$adr1" && -f "$adr2" && -f "$adr6" && -f "$adr7" && -f "$adr9" && -f "$adr11" && -f "$agents" ]] || \
     fail "terminal architecture decision set is incomplete"
   grep -Fq '**Status:** Superseded' "$adr1" || fail "ADR-0001 still claims the active mux contract"
   grep -Fq '**Superseded by:** ADR-0006' "$adr1" || fail "ADR-0001 lacks its terminal ownership forward reference"
@@ -1705,6 +1682,8 @@ check_terminal_host_contract() {
     fail "ADR-0002 does not delimit its superseded runtime contract"
   grep -Fq '**Status:** Superseded' "$adr6" || fail "ADR-0006 still claims the active host contract"
   grep -Fq "**Superseded by:** [ADR-0009](${adr9##*/})" "$adr6" || fail "ADR-0006 lacks its successor link"
+  grep -Fq '**Status:** Accepted' "$adr11" || fail "Rex-only workstation ADR is not accepted"
+  grep -Fq "**Amended by:** [ADR-0011](${adr11##*/})" "$adr9" || fail "ADR-0009 lacks its Rex-only amendment"
   grep -Fq '**Status:** Accepted' "$adr9" || fail "terminal ownership ADR is not accepted"
   grep -Fq "**Supersedes:** [ADR-0006](${adr6##*/})" "$adr9" || fail "ADR-0009 lacks its predecessor link"
   grep -Fq 'Rex owns Pi and visible Pi children in a native Rex terminal' "$adr9" || \
@@ -1715,19 +1694,14 @@ check_terminal_host_contract() {
   grep -Fq '**Status:** Accepted' "$adr7" || fail "Herdr-managed Pi integration ADR is not accepted"
   grep -Fq 'does not install the external `Attamusc/pi-herdr` package' "$adr7" || \
     fail "Pi integration ADR does not retire the external reporter"
-  grep -Fq 'herdr integration install pi' "$adr7" || \
-    fail "Pi integration ADR does not name the managed install contract"
+  grep -Fq "**Superseded by:** [ADR-0011](${adr11##*/})" "$adr7" || \
+    fail "ADR-0007 lacks the Rex bootstrap decision"
   grep -Fq 'Use Rex first for work in Rex.' "$agents" || \
     fail "active agent guidance does not prefer Rex in Rex"
-  grep -Fq 'Herdr in a Herdr terminal' "$agents" || \
-    fail "active agent guidance does not preserve Herdr terminal ownership"
+  grep -Fq 'Use Rex for new Pi workstation workflows on macOS and Fedora' "$agents" || \
+    fail "active agent guidance does not cover both Rex hosts"
   grep -Fq 'tmux as a supported fallback' "$agents" || \
     fail "active agent guidance does not delimit tmux ownership"
-  grep -Fq 'Herdr starts its per-user server automatically; do not add a second lifecycle manager.' "$agents" || \
-    fail "active agent guidance does not preserve Herdr's sole lifecycle manager"
-  grep -Fq "Herdr's managed Pi integration owns agent status and Session identity" "$agents" || \
-    fail "active agent guidance does not preserve managed Pi integration ownership"
-
   : >"$lifecycle_files"
   while IFS= read -r -d '' runtime_file; do
     relative_path=${runtime_file#"$PUBLIC_SOURCE/"}
@@ -1742,7 +1716,7 @@ check_terminal_host_contract() {
   grep -Eiq "$lifecycle_pattern" "$lifecycle_probe" || \
     fail "Herdr lifecycle scanner misses managed systemd startup"
 
-  printf 'ok: Rex and Herdr terminal ownership contract\n'
+  printf 'ok: Rex-only target and migration host ownership contract\n'
 }
 
 check_pi_lsp_runtime_contract() {
@@ -1836,6 +1810,7 @@ check_documentation_contract() {
     'chezmoi diff' \
     'chezmoi apply' \
     'docs/adr/0009-rex-primary-pi-terminal-on-macos.md' \
+    'docs/adr/0011-rex-only-workstation.md' \
     'docs/private-overlays.md'; do
     grep -Fq "$required" "$readme" || fail "README is missing required documentation anchor: $required"
   done
@@ -2074,6 +2049,32 @@ PY
     [[ ! -e "$rendered/.copilot/mcp-config.json" && ! -L "$rendered/.copilot/mcp-config.json" ]] || \
       fail "$target renders shared work MCP servers"
   fi
+  local legacy_path
+  [[ -f "$rendered/.pi/agent/extensions/session-title/index.ts" ]] || fail "$target lost Pi session titles"
+  for legacy_path in .local/bin/install-herdr-jj-workbench .config/herdr-app/jj-workbench-release.json \
+      .pi/agent/extensions/herdr-session-title/index.ts .pi/agent/test/herdr-session-title.test.mjs \
+      .local/bin/pi-restart-all .pi/agent/extensions/reload-all/index.ts \
+      .pi/agent/extensions/reload-all/agents.ts .pi/agent/test/reload-all.test.mjs; do
+    [[ ! -e "$rendered/$legacy_path" && ! -L "$rendered/$legacy_path" ]] || fail "$target still deploys $legacy_path"
+    grep -Fxq "$legacy_path" "$PUBLIC_SOURCE/.chezmoiremove" || fail "missing retirement path: $legacy_path"
+  done
+  [[ -x "$rendered/.local/bin/rex-pi-inventory" ]] || fail "$target lost read-only Rex inventory"
+  local palette
+  for palette in hyrule-dawn hyrule-twilight; do
+    cmp -s "$PUBLIC_SOURCE/dot_config/ghostty/themes/$palette" "$rendered/.config/ghostty/themes/$palette" || \
+      fail "$target did not preserve the $palette terminal palette"
+  done
+  for legacy_path in .config/herdr .config/herdr-app .local/bin/herdr-project \
+      .local/bin/install-herdr-spin-picker; do
+    [[ ! -e "$rendered/$legacy_path" && ! -L "$rendered/$legacy_path" ]] || fail "$target still deploys $legacy_path"
+  done
+  [[ -f "$rendered/.config/rex/init.lua" ]] || fail "$target is missing Rex configuration"
+  ! grep -Fiq 'herdr' "$rendered/.config/mise/config.toml" || fail "$target still provisions Herdr via mise"
+  local bootstrap_hook
+  for bootstrap_hook in "$PUBLIC_SOURCE"/.chezmoiscripts/*.sh.tmpl; do
+    render_source_template "$platform" "$architecture" "$os_release" 44 "${bootstrap_hook#"$PUBLIC_SOURCE/"}" "$WORK/bootstrap-hook.sh"
+    ! grep -Fiq 'herdr' "$WORK/bootstrap-hook.sh" || fail "$target still references Herdr in ${bootstrap_hook##*/}"
+  done
   if [[ "$platform" == darwin && "$profile" == work ]]; then
     for skill in dd-apm dd-audit dd-docs dd-pup; do
       [[ -f "$rendered/.agents/skills/$skill/SKILL.md" ]] || \

@@ -26,30 +26,27 @@ type Candidate = {
 };
 
 export default function sessionTitle(pi: ExtensionAPI) {
-  const herdr = process.env.HC_TERMINAL_ID;
-  const rex = !herdr && process.env.REX_BLOCK;
-  if ((!herdr && !rex) || process.env.PI_SUBAGENT_AGENT !== undefined) return;
+  // An inner legacy terminal can inherit an outer Rex marker.
+  if (!process.env.REX_BLOCK || process.env.HC_TERMINAL_ID || process.env.PI_SUBAGENT_AGENT !== undefined) return;
 
-  if (rex) {
-    const showTitle = (ctx: ExtensionContext) => {
-      if (ctx.mode !== "tui") return;
-      const title = pi.getSessionName() || basename(ctx.cwd) || ctx.cwd;
-      ctx.ui.setTitle(title.replace(/[\x00-\x1f\x7f-\x9f]/gu, ""));
-    };
-    let pending: ReturnType<typeof setImmediate> | undefined;
-    const cancel = () => {
-      if (pending !== undefined) clearImmediate(pending);
-      pending = undefined;
-    };
-    pi.on("resources_discover", (_event, ctx) => {
-      if (ctx.mode !== "tui") return;
-      // Let Pi finish setting its default title after a session change first.
-      cancel();
-      pending = setImmediate(() => { pending = undefined; showTitle(ctx); });
-    });
-    pi.on("session_info_changed", (_event, ctx) => showTitle(ctx));
-    pi.on("session_shutdown", cancel);
-  }
+  const showTitle = (ctx: ExtensionContext) => {
+    if (ctx.mode !== "tui") return;
+    const title = pi.getSessionName() || basename(ctx.cwd) || ctx.cwd;
+    ctx.ui.setTitle(title.replace(/[\x00-\x1f\x7f-\x9f]/gu, ""));
+  };
+  let pending: ReturnType<typeof setImmediate> | undefined;
+  const cancel = () => {
+    if (pending !== undefined) clearImmediate(pending);
+    pending = undefined;
+  };
+  pi.on("resources_discover", (_event, ctx) => {
+    if (ctx.mode !== "tui") return;
+    // Let Pi finish setting its default title after a session change first.
+    cancel();
+    pending = setImmediate(() => { pending = undefined; showTitle(ctx); });
+  });
+  pi.on("session_info_changed", (_event, ctx) => showTitle(ctx));
+  pi.on("session_shutdown", cancel);
 
   if (process.env.PI_OFFLINE) return;
   let candidate: Candidate | undefined;

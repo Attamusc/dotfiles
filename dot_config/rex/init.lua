@@ -122,16 +122,6 @@ local function exec(argv, cwd)
   return result and result.ok and result.stdout or nil
 end
 
-local function tool(name)
-  local dirs = brew_bins
-  if name == "pi" then dirs = { assert(os.getenv("HOME")) .. "/.local/bin" } end
-  for _, dir in ipairs(dirs) do
-    local path = dir .. "/" .. name
-    if exec({ "/bin/test", "-x", path }) then return path end
-  end
-  error(name .. " is not installed on this Rex server", 0)
-end
-
 local function absolute(path)
   return type(path) == "string" and path:sub(1, 1) == "/" and not path:find("%c")
 end
@@ -139,6 +129,45 @@ end
 local function one_path(output)
   local path = output and output:gsub("\n$", "")
   if absolute(path) then return path end
+end
+
+-- Resolve on the server, not against the Mac client's PATH. The interactive
+-- shell may activate a checkout-specific mise config; picker discovery must not.
+local system
+local function server_os()
+  if not system then
+    local output = exec({ "/usr/bin/uname", "-s" })
+    system = output and output:match("^(%a+)%s*$")
+  end
+  return system
+end
+
+local function tool(name)
+  local home = assert(os.getenv("HOME"))
+  local path
+  if name == "pi" then
+    path = home .. "/.local/bin/pi"
+  else
+    local platform = server_os()
+    if platform == "Linux" then
+      if name == "chezmoi" then
+        path = "/usr/bin/chezmoi"
+      else
+        path = one_path(exec({ "/bin/sh", "-c", [=[
+          unset MISE_GLOBAL_CONFIG_FILE
+          export MISE_CONFIG_DIR="$HOME/.config/mise" MISE_AUTO_INSTALL=0 MISE_OFFLINE=1
+          exec "$HOME/.local/bin/mise" which "$1"
+        ]=], "rex-mise", name }, home))
+      end
+    elseif platform == "Darwin" then
+      for _, dir in ipairs(brew_bins) do
+        local candidate = dir .. "/" .. name
+        if exec({ "/bin/test", "-x", candidate }) then return candidate end
+      end
+    end
+  end
+  if path and exec({ "/bin/test", "-x", path }) then return path end
+  error(name .. " is not installed on this Rex server", 0)
 end
 
 local function physical(dir)
@@ -383,13 +412,13 @@ local function matching_block(session, matches)
   end
 end
 
-local function shell(dir, command, label)
+local function shell(dir, command, label, jj)
   local options = { cwd = dir }
   if command then
     options.command = command
     options.shell = "none"
     options.login = false
-    options.path_prepend = brew_bins
+    options.path_prepend = server_os() == "Linux" and { jj:match("^(.+)/[^/]+$") } or brew_bins
   end
   return rex.layout.block{ flavor = terminal .. ".shell", label = label, options = options }
 end
@@ -559,7 +588,7 @@ rex.action{
     call("session.new_window", {
       session_id = ctx.session_id,
       window_label = short_label("jj · " .. item.title),
-      layout = shell(dir, { jjui, "--period", "0", dir }, "jjui"),
+      layout = shell(dir, { jjui, "--period", "0", dir }, "jjui", jj),
     })
   end,
 }
@@ -586,7 +615,7 @@ rex.action{
         local jj, jjui = tool("jj"), tool("jjui")
         local root = one_path(jj_query(jj, dir, "workspace", "root"))
         if not root or physical(root) ~= dir then error("Pi + jjui needs a jj workspace root", 0) end
-        right = shell(dir, { jjui, "--period", "0", dir }, "jjui")
+        right = shell(dir, { jjui, "--period", "0", dir }, "jjui", jj)
       end
       layout = rex.layout.horizontal(0.65, pi_shell(dir), right)
     end

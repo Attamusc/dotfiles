@@ -521,7 +521,7 @@
       <header class="hero">
         <div class="eyebrow">Fedora 44 · dotfiles rollout</div>
         <h1>Smoke the real machine.</h1>
-        <p class="lede">A human-run integration gate for shell startup, package authority, editors, Pi, and Herdr persistence. Run each command on <strong>ptah</strong>, mark the result, and stop at the first failure.</p>
+        <p class="lede">A human-run gate for Fedora 44 as a primary workstation and persistent Rex Server host for the Mac. Run Fedora checks locally on <strong>ptah</strong> unless marked otherwise. Stop at the first failure or missing prerequisite.</p>
         <div class="host-stamp">TARGET / ptah / x86_64</div>
       </header>
 
@@ -588,7 +588,7 @@ git pull --ff-only
           <p>This prints only missing commands. Silence is success.</p>
           <div class="command">
             <div class="command-bar"><span>Fedora terminal</span><button class="copy-button" type="button">Copy</button></div>
-            <pre><code>for c in chezmoi zsh sheldon starship zoxide bat eza fd fzf rg jq tree curl wget herdr tmux bob nvim hx git gh jj delta tig ghq tv lazygit jjui mise node npm npx pi opencode copilot mosh cc tree-sitter; do command -v "$c" &gt;/dev/null || echo "MISSING: $c"; done
+            <pre><code>for c in chezmoi zsh sheldon starship zoxide bat eza fd fzf rg jq tree curl wget rex tmux bob nvim hx git gh jj delta tig ghq tv lazygit jjui mise node npm npx pi opencode copilot mosh cc tree-sitter; do command -v "$c" &gt;/dev/null || echo "MISSING: $c"; done
 git filter-repo --version &gt;/dev/null 2&gt;&amp;1 || echo "MISSING: git filter-repo"</code></pre>
           </div>
           <div class="expectation"><strong>Pass</strong><p>No output. Any <code>MISSING:</code> line is a failure. Fedora exposes git-filter-repo through its canonical <code>git filter-repo</code> subcommand rather than a standalone executable on <code>PATH</code>.</p></div>
@@ -705,32 +705,28 @@ echo "$BOB_CONFIG"</code></pre>
         </div>
       </section>
 
-      <section class="step" id="step-9" data-title="Pi child in Herdr" data-status="pending" style="--order: 9">
+      <section class="step" id="step-9" data-title="Pi child in Rex" data-status="pending" style="--order: 9">
         <header class="step-head">
           <span class="step-number">09</span>
-          <h2>Open Pi and a visible child in Herdr</h2>
+          <h2>Run local Pi and a real child in Rex</h2>
           <span class="kind">Interactive</span>
         </header>
         <div class="step-body">
+          <p>At the Fedora workstation, open a disposable session on the approved Fedora Rex Server using the installed release’s documented controls. Verify the server is on Fedora 44 and record the session and pane identities privately for the reconnect check. If the local path is unavailable, stop rather than substituting SSH or tmux. Start Pi in that Rex pane:</p>
           <div class="command">
-            <div class="command-bar"><span>Fedora terminal</span><button class="copy-button" type="button">Copy</button></div>
-            <pre><code>herdr --session fedora-smoke</code></pre>
-          </div>
-          <p>Inside Herdr, start Pi:</p>
-          <div class="command">
-            <div class="command-bar"><span>Herdr pane</span><button class="copy-button" type="button">Copy</button></div>
+            <div class="command-bar"><span>Fedora Rex pane</span><button class="copy-button" type="button">Copy</button></div>
             <pre><code>pi</code></pre>
           </div>
           <p>When Pi is ready, send this prompt:</p>
           <div class="command">
             <div class="command-bar"><span>Pi prompt</span><button class="copy-button" type="button">Copy</button></div>
-            <pre><code>Spawn a trivial child agent in a visible Herdr pane. Ask it to reply with FEDORA CHILD PASS and then exit.</code></pre>
+            <pre><code>Use the subagent tool to launch a real Pi child in a separate visible Rex pane. Ask it to reply with FEDORA CHILD PASS and complete. Do not simulate the child or print the marker yourself.</code></pre>
           </div>
-          <div class="expectation"><strong>Pass</strong><p>Pi starts without package errors; a separate visible pane opens; the child replies <code>FEDORA CHILD PASS</code>; control returns successfully.</p></div>
+          <div class="expectation"><strong>Pass</strong><p>Fresh local Pi starts without package errors; a separate Rex pane runs the actual child; the child returns <code>FEDORA CHILD PASS</code> and native completion returns control to the parent. Leave the parent idle and running.</p></div>
           <div class="verdict">
             <button class="state-button pass" data-state="pass" type="button">Pass</button>
             <button class="state-button fail" data-state="fail" type="button">Fail</button>
-            <textarea class="note-input" aria-label="Notes for Pi child in Herdr" placeholder="Optional non-sensitive note"></textarea>
+            <textarea class="note-input" aria-label="Notes for Pi child in Rex" placeholder="Optional non-sensitive note"></textarea>
           </div>
         </div>
       </section>
@@ -738,22 +734,16 @@ echo "$BOB_CONFIG"</code></pre>
       <section class="step" id="step-10" data-title="Detach and reattach" data-status="pending" style="--order: 10">
         <header class="step-head">
           <span class="step-number">10</span>
-          <h2>Cross the detach / reattach boundary</h2>
+          <h2>Reconnect from Mac and reload only the current Pi</h2>
           <span class="kind">Interactive</span>
         </header>
         <div class="step-body">
           <ol>
-            <li>Leave Pi and the <code>fedora-smoke</code> Herdr session running.</li>
-            <li>Disconnect the SSH transport: press Enter, then type <code>~.</code> at the start of a fresh line. This is an SSH escape sequence, not a shell command.</li>
-            <li>Reconnect and inspect the persistent session.</li>
+            <li>Using the installed Rex client’s documented controls and the existing approved connection, connect from Mac to the Fedora Rex Server and select the exact session from step 9. If the Rex connection is unavailable, stop; an SSH shell alone does not count.</li>
+            <li>Disconnect only the Mac client; leave the Fedora server, session and Pi running. Reconnect from Mac and verify the same server-side session, pane and Pi conversation, not a replacement with the same label.</li>
+            <li>With the child complete and the target Pi idle, issue Pi’s native <code>/reload</code> directly in that Pi pane. Observe successful reload with the same pane and conversation and no startup errors. Do not send a bulk reload or restart the server.</li>
           </ol>
-          <div class="command">
-            <div class="command-bar"><span>Mac terminal</span><button class="copy-button" type="button">Copy</button></div>
-            <pre><code>ssh ptah
-herdr session list
-herdr session attach fedora-smoke</code></pre>
-          </div>
-          <div class="expectation"><strong>Pass</strong><p><code>fedora-smoke</code> survives the SSH disconnect, reattaches successfully, and still contains the Pi session and panes.</p></div>
+          <div class="expectation"><strong>Pass</strong><p>The Fedora-hosted session and running Pi survive Mac disconnect and reconnect, then only the selected Pi reloads. Record only pass/fail and non-sensitive observations, not raw session identities, connection details or conversation content.</p></div>
           <div class="verdict">
             <button class="state-button pass" data-state="pass" type="button">Pass</button>
             <button class="state-button fail" data-state="fail" type="button">Fail</button>
@@ -777,7 +767,7 @@ herdr session attach fedora-smoke</code></pre>
 
   <script>
     (() => {
-      const storageKey = "fedora-dotfiles-smoke-v1";
+      const storageKey = "fedora-dotfiles-smoke-rex-v2";
       const steps = [...document.querySelectorAll(".step")];
       const nav = document.getElementById("step-nav");
       const progressCount = document.getElementById("progress-count");

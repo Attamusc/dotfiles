@@ -6,9 +6,10 @@ from pathlib import Path
 import stat
 import sys
 
-REQUIRED = 'herdr nvim hx pi opencode copilot gh jj just tv mosh spin go cargo rustc node npm npx chezmoi mise'.split()
+SCHEMA_VERSION = 2
+REQUIRED = 'rex nvim hx pi opencode copilot gh jj just tv mosh spin go cargo rustc node npm npx chezmoi mise'.split()
 LSP = 'typescript-language-server tsc pi-lsp-rust-analyzer ruby ruby-lsp'.split()
-MANUAL = 'compatibility pi-packages herdr lsp credentials editor'.split()
+MANUAL = 'compatibility pi-packages rex lsp credentials editor'
 
 
 class Incomplete(Exception):
@@ -171,11 +172,11 @@ def observe(home, path, system, repo, release_file='/etc/os-release'):
         status = 'not-applicable' if name == 'pup' and system != 'Darwin' else (
             command_status(name, path, roots) if roots is not None else 'unknown')
         add(('optional-lsp.' if name in LSP else 'command.') + name, classification, status)
-    for name in MANUAL:
+    for name in MANUAL.split():
         add('manual.' + name, 'manual', 'manual')
     required = {check['status'] for check in checks if check['class'] == 'required'}
     baseline = 'blocked' if required & {'missing', 'unsupported'} else 'inconclusive' if 'unknown' in required else 'clear'
-    return {'schema_version': 1, 'scope': 'filesystem-only', 'baseline': baseline, 'runtime': 'unverified', 'checks': checks}
+    return {'schema_version': SCHEMA_VERSION, 'scope': 'filesystem-only', 'baseline': baseline, 'runtime': 'unverified', 'checks': checks}
 
 
 def exit_status(report):
@@ -185,7 +186,7 @@ def exit_status(report):
 def render(report, as_json=False):
     if as_json:
         return json.dumps(report, ensure_ascii=True) + '\n'
-    return '\n'.join(['Workstation readiness v1 (observational)'] + [
+    return '\n'.join([f'Workstation readiness v{report["schema_version"]} (observational)'] + [
         ' '.join(check[key] for key in ('id', 'class', 'status', 'reason')) for check in report['checks']
     ] + ['baseline=' + report['baseline'] + ' runtime=unverified']) + '\n'
 

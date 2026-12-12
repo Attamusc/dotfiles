@@ -3,15 +3,15 @@ import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import extension from "../extensions/herdr-session-title/index.ts";
+import extension from "../extensions/session-title/index.ts";
 
 const task = "Find broken links across the reference notes";
 const finished = (text, stopReason = "stop") => ({ stopReason, content: [{ type: "text", text }] });
 
 function harness(t, overrides = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "herdr-title-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "session-title-test-"));
   const saved = {};
-  for (const [key, value] of Object.entries({ HC_TERMINAL_ID: "fixture-t1", REX_BLOCK: null, PI_SUBAGENT_AGENT: null, PI_OFFLINE: null, ...overrides.env })) {
+  for (const [key, value] of Object.entries({ HC_TERMINAL_ID: null, REX_BLOCK: "block:fixture", PI_SUBAGENT_AGENT: null, PI_OFFLINE: null, ...overrides.env })) {
     saved[key] = process.env[key];
     if (value == null) delete process.env[key];
     else process.env[key] = value;
@@ -92,21 +92,11 @@ test("one bounded request uses the active model and only the first substantive s
   assert.equal(options.maxTokens, 48);
   assert.equal(options.cacheRetention, "none");
   assert.deepEqual(h.written, ["Fix broken reference links"]);
-  assert.deepEqual(h.terminalTitles, [], "Herdr keeps Pi's own terminal title");
-});
-
-test("titles a new Rex session without Herdr", async t => {
-  const h = harness(t, { env: { HC_TERMINAL_ID: null, REX_BLOCK: "block:fixture" } });
-  h.start();
-  h.input(task); h.run(task);
-  await h.flush();
-  assert.equal(h.requests.length, 1);
-  assert.deepEqual(h.written, ["Fix broken reference links"]);
   assert.deepEqual(h.terminalTitles, ["Fix broken reference links"]);
 });
 
 test("uses the plain directory or session name in Rex even offline", async t => {
-  const h = harness(t, { env: { HC_TERMINAL_ID: null, REX_BLOCK: "block:fixture", PI_OFFLINE: "1" } });
+  const h = harness(t, { env: { PI_OFFLINE: "1" } });
   h.start();
   h.emit("resources_discover", { reason: "startup" });
   await h.flush();
@@ -118,7 +108,7 @@ test("uses the plain directory or session name in Rex even offline", async t => 
 });
 
 test("does not write a deferred Rex title after session shutdown", async t => {
-  const h = harness(t, { env: { HC_TERMINAL_ID: null, REX_BLOCK: "block:fixture" } });
+  const h = harness(t);
   h.start();
   h.emit("resources_discover", { reason: "startup" });
   h.emit("session_shutdown", { reason: "quit" });
@@ -134,8 +124,8 @@ for (const [caseName, overrides, reason] of [
   ["a reload", {}, "reload"],
   ["a print run", { mode: "print" }, "startup"],
   ["an ephemeral session", { ephemeral: true }, "startup"],
-  ["a terminal outside Herdr and Rex", { env: { HC_TERMINAL_ID: null } }, "startup"],
-  ["a managed child in Rex", { env: { HC_TERMINAL_ID: null, REX_BLOCK: "block:fixture", PI_SUBAGENT_AGENT: "scout" } }, "startup"],
+  ["a terminal outside Rex", { env: { REX_BLOCK: null } }, "startup"],
+  ["an inner legacy terminal with an inherited Rex marker", { env: { HC_TERMINAL_ID: "nested" } }, "startup"],
   ["a managed Pi child", { env: { PI_SUBAGENT_AGENT: "scout" } }, "startup"],
   ["an agent-less managed Pi child", { env: { PI_SUBAGENT_AGENT: "" } }, "startup"],
   ["offline mode", { env: { PI_OFFLINE: "1" } }, "startup"],

@@ -70,7 +70,8 @@ test("explicit native Rex requests are supported across active guidance", async 
     "dot_pi/agent/skills/atta-work/SKILL.md",
   ]) {
     const guidance = await source(path);
-    assert.match(guidance, /Rex first/i, path);
+    assert.match(guidance, /Use Rex for new Pi workstation workflows on macOS and Fedora/, path);
+    assert.match(guidance, /Leave existing sessions with their actual host/, path);
     assert.match(guidance, /native Rex/i, path);
     assert.match(guidance, /Rex.*(?:CLI|guide)/i, path);
     assert.doesNotMatch(guidance, /Herdr-only|sole Pi\/subagent multiplexer|Herdr remains the sole lifecycle owner|fixture-only|does not authorize ad hoc Rex/i, path);
@@ -80,7 +81,7 @@ test("explicit native Rex requests are supported across active guidance", async 
 test("planner and verification guidance leave ownership with the selected native host", async () => {
   for (const path of ["dot_pi/agent/agents/planner.md.tmpl", "dot_agents/skills/verify-this/SKILL.md"]) {
     const guidance = await source(path);
-    assert.match(guidance, /Rex in Rex, Herdr in Herdr/, path);
+    assert.match(guidance, /selected (?:native )?host|actual host/, path);
     assert.doesNotMatch(guidance, /Herdr remains (?:the )?(?:sole )?lifecycle owner|plus Herdr/, path);
   }
   const smoke = await source("dot_agents/skills/control-cli/references/live-smoke.md");

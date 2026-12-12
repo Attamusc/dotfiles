@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove a Pi-owned reload guard inside a disposable local Rex pane."""
+"""Prove draft and focus guards with two disposable Pi panes on a local Rex server."""
 
 import argparse
 from datetime import datetime, timezone
@@ -20,7 +20,7 @@ import { createHash } from "node:crypto";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 export default function (pi: ExtensionAPI) {
-  const write = (event: string, extra = {}) => appendFileSync(process.env.REX_RELOAD_FIXTURE_EVENTS!, JSON.stringify({ event, ...extra }) + "\n");
+  const write = (event: string, extra = {}) => appendFileSync(process.env.REX_RELOAD_FIXTURE_EVENTS!, JSON.stringify({ event, block: process.env.REX_BLOCK, ...extra }) + "\n");
   const whyNot = (ctx: ExtensionContext) => {
     if (!ctx.hasUI || !ctx.isIdle() || ctx.hasPendingMessages()) return "not-idle";
     if (ctx.ui.getEditorText() !== "") return "draft";
@@ -114,11 +114,11 @@ def main():
             data = events.read_text()
             return [json.loads(line) for line in data[:data.rfind("\n") + 1].splitlines()]
 
-        def wait_event(kind, start=0):
+        def wait_event(kind, start=0, *, target=None):
             stop = time.monotonic() + 6
             while time.monotonic() < stop:
                 for event in evidence()[start:]:
-                    if event["event"] == kind:
+                    if event["event"] == kind and event["block"] == (target or block):
                         return event
                 time.sleep(0.05)
             raise AssertionError(f"missing {kind} in fixture evidence: {evidence()!r}")
@@ -135,7 +135,7 @@ def main():
             assert reply["api_revision"] == 31
             return reply
 
-        pi_pid = None
+        fixture_pids = []
         try:
             time.sleep(0.65)
             assert verify()["session_count"] == 0
@@ -152,18 +152,53 @@ def main():
             session_id = created["session_id"]
             block = created["initial_windows"][0]["block_ids"][0]
 
-            def key(value):
-                cli("send-key", "-s", session_id, "-b", block, "--action", "press", value)
+            def key(value, target=block):
+                cli("send-key", "-s", session_id, "-b", target, "--action", "press", value)
+
+            def focused():
+                session = obj("session", "inspect", session_id, "--json")
+                return next(w["focused_block_id"] for w in session["windows"]
+                            if w["window_id"] == session["active_window_id"])
+
+            def request_reload():
+                # Fixture only: a preflight cannot bind the final key to a process.
+                if focused() != block:
+                    return False
+                key("ctrl+shift+f12")
+                return True
 
             before = wait_event("start")
             assert before["reason"] == "startup" and before["session"] == fixture_id
             pi_pid = before["pid"]
+            fixture_pids.append(pi_pid)
             time.sleep(0.45)  # Allow the TUI to render and publish its initial OSC state.
             process = obj("block", "call", "-s", session_id, "-b", block, "process")
             assert process["foreground"]["pid"] == pi_pid
             status = obj("block", "call", "-s", session_id, "-b", block, "program_status")["records"]
             assert any(r.get("app") == "pi" and r.get("state") == "idle" and r.get("owner", {}).get("pid") == pi_pid
                        for r in status), status
+            assert focused() == block
+            sentinel = obj("split", "-s", session_id, "-b", block, "-c", str(work), "--shell=none", "--json",
+                           "--", str(pi), "--no-approve", "--no-mcp", "--no-context-files", "--no-session")["block_ids"][0]
+            peer = wait_event("start", target=sentinel)
+            fixture_pids.append(peer["pid"])
+            assert peer["pid"] != pi_pid and peer["session"] != fixture_id and focused() == sentinel
+            peer_draft = "unrelated unsent input"
+            cli("send", "-s", session_id, "-b", sentinel, peer_draft)
+
+            def check_sentinel():
+                cursor = len(evidence())
+                key("ctrl+shift+f11", sentinel)
+                observed = wait_event("editor", cursor, target=sentinel)
+                assert observed["sha256"] == hashlib.sha256(peer_draft.encode()).hexdigest()
+                assert [e for e in evidence() if e["block"] == sentinel and e["event"] != "editor"] == [peer]
+                assert obj("block", "call", "-s", session_id, "-b", sentinel, "process")["foreground"]["pid"] == peer["pid"]
+
+            assert not request_reload()
+            check_sentinel()
+            cli("focus", "-s", session_id, block)
+            assert focused() == block
+            print("PASS: focus changed after observation; preflight refused and the unrelated draft survived.")
             draft = "synthetic draft typed after Rex observed idle"
             cli("send", "-s", session_id, "-b", block, draft)
             cursor = len(evidence())
@@ -192,13 +227,15 @@ def main():
             key("ctrl+shift+f11")
             assert wait_event("editor", cursor)["length"] == 0
             assert not any(e["event"] == "reload-requested" for e in evidence())
-            key("ctrl+shift+f12")
+            assert request_reload()
             wait_event("reload-requested", cursor)
             after = wait_event("start", cursor)
             assert after["reason"] == "reload" and after["pid"] == before["pid"] and after["session"] == fixture_id
             assert any(b["block_id"] == block for b in obj("block", "ls", "-s", session_id, "--json")["blocks"])
             assert sum(e["event"] == "reload-requested" for e in evidence()) == 1
-            print("PASS: blank, idle Pi reloaded exactly once and kept the same Rex block, Pi PID and conversation.")
+            check_sentinel()
+            assert focused() == block
+            print("PASS: only the intended Pi reloaded; both PIDs, target conversation, focus and sentinel draft survived.")
         finally:
             try:
                 if server.poll() is None:
@@ -212,18 +249,18 @@ def main():
                         server.terminate()
                         server.wait(timeout=4)
             assert server.returncode == 0 and cli("whoami", "--json", check=False).returncode == 4
-            if pi_pid is not None:
+            for pid in fixture_pids:
                 deadline = time.monotonic() + 2
                 while time.monotonic() < deadline:
                     try:
-                        os.kill(pi_pid, 0)  # Existence check only, never signals the process.
+                        os.kill(pid, 0)  # Existence check only, never signals the process.
                     except ProcessLookupError:
                         break
                     time.sleep(0.05)
                 else:
                     raise AssertionError("disposable Pi exit was not confirmed")
     assert live_identity(rex) == live
-    print("Disposable Rex and Pi exited; live Rex instance and session count unchanged.")
+    print("Disposable Rex and both Pi processes exited; live Rex instance and session count unchanged.")
 
 
 if __name__ == "__main__":

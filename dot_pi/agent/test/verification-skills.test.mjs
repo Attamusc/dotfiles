@@ -864,8 +864,9 @@ test("control-cli supports native Rex peers without process-management code", as
   assert.doesNotMatch(source, /\btmux\b/i);
   assert.doesNotMatch(source, /\b(?:child_process|spawnSync|execFile|execSync|fork)\s*\(/);
   assert.match(source, /does not implement a terminal, PTY, daemon, pane manager, process supervisor, status reporter/);
-  assert.match(source, /`pi-interactive-subagents` on the selected host \(Rex in Rex, Herdr in Herdr\)/);
+  assert.match(source, /`pi-interactive-subagents` on the selected host/);
   assert.match(source, /native Rex CLI agent peer.*Rex/i);
+  assert.match(source, /`interactive: true`; the actual terminal host owns the visible surface and process lifecycle/);
   assert.match(source, /explicit request.*authorizes.*bounded launch and messaging/i);
   assert.match(source, /Do not improvise a substitute runtime/);
   assert.match(source, /Never automatically accept permission or trust prompts/);
