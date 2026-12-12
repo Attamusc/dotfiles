@@ -8,6 +8,7 @@ import {
   findJjWorkspace,
   JJ_TEMPLATE,
   formatCost,
+  formatSessionCost,
   formatMcpSummary,
   formatTokenCount,
   parseGitState,
@@ -173,10 +174,62 @@ test("non-subscription cost keeps independent extension statuses", () => {
   });
 });
 
-test("subscription quota replaces synthetic cost without adding a footer line", () => {
+function assistant(model, usage, provider = "github-copilot") {
+  return { type: "message", message: { role: "assistant", provider, model, usage } };
+}
+
+function usage(totalFromProvider, tokens = {}, total = 0) {
+  return {
+    input: 0, cacheRead: 0, cacheWrite: 0, output: 0, ...tokens,
+    cost: { total, ...(totalFromProvider === undefined ? {} : { totalFromProvider }) },
+  };
+}
+
+const sol = "gpt-6.2-sol";
+const longSol = usage(false, {
+  input: 100_000, cacheRead: 170_000, cacheWrite: 10_000, output: 1_000, reasoning: 900,
+});
+
+test("Copilot prices each historical assistant call at its own input tier", () => {
+  assert.equal(formatSessionCost([assistant(sol, longSol)]), "$0.499 est.");
+  const branch = [
+    assistant(sol, longSol),
+    assistant("gpt-6.2-astra", usage(false, {
+      input: 50_000, cacheRead: 5_000, cacheWrite: 1_000, output: 1_000,
+    })),
+    assistant(sol, usage(false, { input: 100 }, 0.02), "other-provider"),
+    { type: "message", message: { role: "toolResult", usage: usage(false, {}, 0.01) } },
+    { type: "compaction", usage: usage(false, {}, 0.01) },
+    { type: "branch_summary", usage: usage(true, {}, 0.01) },
+  ];
+  assert.equal(formatSessionCost(branch), "$0.951 est. + $0.050 recorded");
+});
+
+test("Copilot uses the lower tier at exactly 272k input and the upper tier above it", () => {
+  const astra = "gpt-6.3-astra";
+  const tokens = { input: 1_000, cacheRead: 270_000, cacheWrite: 1_000, output: 1_000 };
+  assert.equal(formatSessionCost([assistant(astra, usage(false, tokens))]), "$0.166 est.");
+  tokens.cacheWrite += 1;
+  assert.equal(formatSessionCost([assistant(astra, usage(false, tokens))]), "$0.312 est.");
+});
+
+test("Copilot keeps billed costs including explicit zero and does not guess missing prices", () => {
+  const billedZero = assistant(sol, usage(true, longSol, 0));
+  assert.equal(formatSessionCost([billedZero]), "$0");
+  assert.equal(formatSessionCost([assistant(sol, longSol), billedZero]),
+    "$0.499 est. + $0 recorded");
+  assert.equal(formatSessionCost([assistant(sol, usage(true, longSol, 0.05))]), "$0.050");
+  assert.equal(formatSessionCost([assistant(sol, usage(false, { input: 100 }, 0.05))]), "$0.050");
+  assert.equal(formatSessionCost([assistant(sol, usage(undefined, longSol))]), "cost unknown");
+  assert.equal(formatSessionCost([assistant("gpt-unknown", longSol)]), "cost unknown");
+  assert.equal(formatSessionCost([assistant("gpt-unknown", usage(false, longSol, 0.05))]), "$0.050");
+  assert.equal(formatSessionCost([assistant(sol, usage(false, { output: 1 }))]), "<$0.001 est.");
+});
+
+test("subscription quota replaces Copilot estimated cost without adding a footer line", () => {
   const result = composeFooterRuntime({
     context: "ctx 42.0%/200k",
-    cost: "$0 (sub)",
+    cost: `${formatSessionCost([assistant(sol, longSol)])} (sub)`,
     speed: "63 tok/s",
     subscription: true,
     statuses: new Map([["subscription-usage", "7d 8%"]]),

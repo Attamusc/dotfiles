@@ -87,6 +87,21 @@ set the matching `defaultProvider` and exclude the Copilot discovery extension:
 Provider authentication remains in Pi's mode-0600 `auth.json`, not in chezmoi
 source data.
 
+The Copilot extension uses Pi's OAuth model IDs before startup selection. It
+fetches capabilities in the background and saves only supplemental model
+metadata in `copilot-model-metadata.json` in Pi's agent directory. The cache
+cannot grant access. A newly authorized model can start with conservative
+limits until discovery completes; reselect it or restart to use its full limits.
+If Copilot lists a model that Pi's OAuth snapshot omits, use `/login github-copilot`
+then `/reload` and check `/model` before relying on a default. `pi update --models`
+refreshes the catalog, not that account snapshot.
+
+For supported Copilot models the footer labels usage-based USD estimates `est.`
+and keeps recorded charges separate. These are [list prices](https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing),
+not an invoice or a measure of remaining credits. Rates live in
+`dot_pi/agent/extensions/status-footer/state.ts`. Unpriced usage without billing
+provenance can display `cost unknown`, including interrupted requests.
+
 ### Review runner
 
 Public `reviewer` and `validator` definitions explicitly use Pi and retain the

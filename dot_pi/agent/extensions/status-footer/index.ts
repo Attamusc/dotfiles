@@ -10,8 +10,8 @@ import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import {
   composeFooterRuntime,
   findJjWorkspace,
-  formatCost,
   formatMcpSummary,
+  formatSessionCost,
   formatTokenCount,
   JJ_REVSET,
   JJ_TEMPLATE,
@@ -40,25 +40,6 @@ function columns(left: string, right: string, width: number): string {
     `${truncateToWidth(left, leftWidth)} ${truncateToWidth(right, rightWidth)}`,
     width,
   );
-}
-
-function sessionCost(ctx: ExtensionContext): number {
-  let total = 0;
-
-  for (const entry of ctx.sessionManager.getBranch()) {
-    if (entry.type === "message") {
-      const message = entry.message;
-      if (message.role === "assistant") {
-        total += message.usage.cost.total;
-      } else if (message.role === "toolResult" && message.usage) {
-        total += message.usage.cost.total;
-      }
-    } else if ((entry.type === "branch_summary" || entry.type === "compaction") && entry.usage) {
-      total += entry.usage.cost.total;
-    }
-  }
-
-  return total;
 }
 
 function isSubscription(ctx: ExtensionContext): boolean {
@@ -157,7 +138,7 @@ async function loadVcsState(
 export default function statusFooter(pi: ExtensionAPI) {
   let context: ExtensionContext | undefined;
   let vcs: VcsState = null;
-  let cost = 0;
+  let cost = "$0";
   let requestRender: (() => void) | undefined;
   let refreshRequested = false;
   let refreshRunning = false;
@@ -218,6 +199,10 @@ export default function statusFooter(pi: ExtensionAPI) {
       });
   };
 
+  const refreshCost = (ctx: ExtensionContext) => {
+    cost = formatSessionCost(ctx.sessionManager.getBranch());
+  };
+
   pi.on("session_start", (_event, ctx) => {
     if (ctx.mode !== "tui") return;
 
@@ -226,7 +211,7 @@ export default function statusFooter(pi: ExtensionAPI) {
     abortController = new AbortController();
     context = ctx;
     vcs = null;
-    cost = sessionCost(ctx);
+    refreshCost(ctx);
     resetStream();
     lastTokensPerSecond = null;
 
@@ -256,7 +241,7 @@ export default function statusFooter(pi: ExtensionAPI) {
           const speed = liveTokensPerSecond();
           const runtime = composeFooterRuntime({
             context: formatContext(theme, ctx),
-            cost: theme.fg("muted", formatCost(cost, subscription)),
+            cost: theme.fg("muted", subscription ? `${cost} (sub)` : cost),
             ...(speed === null
               ? {}
               : { speed: theme.fg("muted", `${Math.round(speed)} tok/s`) }),
@@ -321,16 +306,18 @@ export default function statusFooter(pi: ExtensionAPI) {
 
   pi.on("turn_end", (_event, ctx) => {
     if (ctx.mode !== "tui") return;
-    cost = sessionCost(ctx);
+    refreshCost(ctx);
     requestRender?.();
     requestVcsRefresh(ctx);
   });
 
-  pi.on("session_compact", (_event, ctx) => {
+  const refreshBranch = (_event: unknown, ctx: ExtensionContext) => {
     if (ctx.mode !== "tui") return;
-    cost = sessionCost(ctx);
+    refreshCost(ctx);
     requestRender?.();
-  });
+  };
+  pi.on("session_compact", refreshBranch);
+  pi.on("session_tree", refreshBranch);
 
   pi.on("session_shutdown", (_event, ctx) => {
     lifecycle += 1;
