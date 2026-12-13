@@ -3,6 +3,7 @@ name: {{ .name }}
 description: {{ .description }}
 runner: claude
 runner-version: "2.1.325"
+runner-version-policy: patch-floor
 model: opus
 {{ if ne (get . "permissions") "harness" -}}
 thinking: high
