@@ -1,0 +1,17 @@
+---
+name: council-opus
+description: Independent Council review with Claude Code Opus over Rex
+runner: claude
+runner-version: "2.1.346"
+runner-version-policy: patch-floor
+model: opus
+thinking: high
+auto-exit: true
+interactive: false
+workspace-trust: existing
+permission-mode: dontAsk
+native-tools: [Read, Glob, Grep]
+native-allow: [Read, Glob, Grep]
+native-deny: [Bash, Edit, Write, Agent]
+---
+Review only the supplied scope. Do not edit, run commands or delegate. Return findings and any requested score inline. Report missing evidence rather than guessing.

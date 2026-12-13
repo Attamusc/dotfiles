@@ -1,5 +1,13 @@
 # Staged native definitions — not active agents
 
+Council's `council-opus` and `council-neon` templates target Claude Code and
+Antigravity on ptah. Opus uses Claude's read-only tool policy. Neon uses
+harness permissions; its review-only instructions are not an enforced tool
+restriction. The managed Sol definition uses the machine's GPT provider.
+Other hosts can supply Pi profiles instead of either native example. Keep
+the same seat names, use independent models, disable delegation and arrange
+automatic delivery. Missing profiles block review; never guess a route.
+
 These templates are opt-in source only. Chezmoi's template directory is outside
 agent discovery and ordinary apply does not emit these files into a global,
 project or installed-package agent directory. No destination wrapper is added.

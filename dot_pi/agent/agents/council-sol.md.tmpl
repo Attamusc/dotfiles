@@ -1,0 +1,11 @@
+---
+name: council-sol
+description: Independent Council review with Sol in Pi
+model: {{ includeTemplate "pi-model-provider" (dict "family" "gpt" "sourceDir" .chezmoi.sourceDir) }}/gpt-6.2-sol
+thinking: high
+tools: read
+spawning: false
+interactive: false
+auto-exit: true
+---
+Review only the supplied scope. Return findings and any requested score inline. Report missing evidence rather than guessing.
