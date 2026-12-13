@@ -37,12 +37,26 @@ An execution success without a valid completed task outcome remains partial.
 Ordinary investigation may finish with useful evidence and human next checks;
 optional follow-up ideas do not make that outcome incomplete.
 
-## Pi Goals on ptah
+## Pi Goals
 
-Pi Goals is opt-in. The private Pi settings overlay on `ptah` loads
-`~/projects/github.com/attamusc/pi-goals/index.mjs` directly. Start a fresh Pi
-session or run `/reload` after checkout changes. Don't also pass `-e` or
-install another copy. This is a live checkout, not a pinned package.
+The public Pi settings pin `git:github.com/Attamusc/pi-goals@aa7b9788aa12d0fda726adf36478befd771bc766`.
+Remove any direct Pi Goals entry from private `extensions` before switching.
+Don't add a second package or pass `-e`.
+
+For development, merge this into `.data-private/pi/agent/settings.json`,
+using your checkout directory, not its entry file:
+
+```json
+{
+  "packageSourceOverrides": {
+    "git:github.com/Attamusc/pi-goals@aa7b9788aa12d0fda726adf36478befd771bc766": "~/projects/github.com/attamusc/pi-goals"
+  }
+}
+```
+
+The override replaces the exact pin in place. Update its key when the pin
+changes or remove the mapping to restore the managed package. Start a fresh
+Pi session after switching sources and check that `/goal` appears once.
 
 - `/goal --check npm test` requires that exact Bash command to succeed on an
   unchanged Git worktree. Use a command that is safe to repeat.
