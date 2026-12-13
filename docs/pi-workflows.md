@@ -37,22 +37,42 @@ An execution success without a valid completed task outcome remains partial.
 Ordinary investigation may finish with useful evidence and human next checks;
 optional follow-up ideas do not make that outcome incomplete.
 
+## Pi Goals on ptah
+
+Pi Goals is opt-in. The private Pi settings overlay on `ptah` loads
+`~/projects/github.com/attamusc/pi-goals/index.mjs` directly. Start a fresh Pi
+session or run `/reload` after checkout changes. Don't also pass `-e` or
+install another copy. This is a live checkout, not a pinned package.
+
+- `/goal --check npm test` requires that exact Bash command to succeed on an
+  unchanged Git worktree. Use a command that is safe to repeat.
+- `/goal --check npm test :: Fix the failure without weakening assertions`
+  also asks a tool-free evaluator to assess the objective. Without `--check`,
+  completion relies on that assessment alone. Citations don't prove correctness.
+- `/goal` shows status. `/goal pause` stops new continuations, not running jobs.
+  `/goal resume` starts a fresh budget; `/goal clear` removes the goal.
+
+Goals doesn't authorize new actions or override a workflow's stopping rules.
+It judges the objective, not a built-in list of skills. When a review matters,
+name the acceptance criteria and the required final assessment. Report the
+revision, checks, seat outcomes and open issues together. Evidence excerpts
+are bounded: put the decision and any requested score first. Missing evidence
+isn't a negative vote or proof of success.
+
 ## Council: direct review, not a saved recipe
 
-`council this` requests one read-only round with GPT Sol, Claude Opus, and
-Gemini Neon. The [Council skill](../dot_pi/agent/skills/council/SKILL.md) uses
-visible Rex subagents with a five-minute deadline per seat. They get the same
-brief and can read attached frozen files, not the live checkout. The parent
-checks the native receipts and verifies findings as they arrive. A missing
-required seat makes the panel partial; it doesn't erase other findings.
+The [dotfiles skill](../dot_pi/agent/skills/council/SKILL.md) owns review
+policy. The three profiles choose execution locally. Subagents delivers
+the reports; Council verifies findings. A plain review neither edits files
+nor asks for scores. A requested floor applies individually, never on average.
+See [Council milestones and checks](council.md).
 
-Council reports per-seat scores for code review or on request. `council this
-with 9.5` also reports whether every required seat reached 9.5, separately from
-the evidence-based recommendation. An explicit fix-and-recheck request lets
-the parent fix confirmed issues and rerun the affected checks. Reconvene the
-full panel only if the decision could change, at most three full rounds in all.
-An unmet floor is reported, not chased. Council doesn't replace required
-checks or approval and doesn't authorize PR edits or deployment.
+For an offline composition check, run `npm test` in the Pi Goals checkout
+with Pi 1.10.0 and Node 22+. The host fixture in `test/host.test.mjs`
+delivers a simulated 9.2 report for a 9.5 objective. Verify that evaluation
+waits for delivery, the next turn receives a continuation and the fixture
+stalls rather than completing. The judge is scripted; this checks ordering
+and evidence transport, not real reviewer judgment or command discovery.
 
 ## Security and runtime boundary
 
