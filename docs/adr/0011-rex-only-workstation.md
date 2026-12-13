@@ -17,7 +17,7 @@ The target is Rex-only; the rollout is incomplete. [ADR-0009](0009-rex-primary-p
 
 Fedora 44 is both a primary interactive workstation and a persistent Rex Server host driven from the Mac. Use Rex for both roles. Remove Herdr provisioning from the managed bootstrap on both platforms. Keep Rex installation and service ownership separate from dotfiles; a normal apply must not reconfigure a running server or its Mac connection.
 
-This changes the previous sequencing: source retirement does not require a live Fedora cutover first. Before deployment and machine cleanup, verify fresh local startup, a real Pi child, Mac reconnect to the same Fedora session, and current-session reload using the [Fedora checklist](../fedora-smoke-checks.html). Existing sessions and the separate Codespaces migration are outside this change.
+This changes the previous sequencing: source retirement does not require a live Fedora cutover first. Before deployment and machine cleanup, verify fresh local startup, a real Pi child, Mac reconnect to the same Fedora session, and current-session reload using the [Fedora checklist](../fedora-smoke-checks.html). Existing sessions and development of the Rex Codespaces replacement are outside this change. Retire the local Herdr Codespaces connector independently; no remote cleanup is implied.
 
 ## Fleet controls — amendment, 2026-12-12
 

@@ -14,7 +14,7 @@
 ## 1. Decouple both bootstraps
 
 - Stop installing Herdr via Homebrew or mise, provisioning its app mods and requiring its integration to reconcile Pi packages. Keep the standalone Pi check and pinned package reconciliation. Document Rex as a separately installed prerequisite, not a guessed Homebrew package.
-- Stop deploying Herdr-only config and launcher files on both platforms, except for the separate Codespaces workstream. Do not delete anyone's installed files or disturb active sessions. Keep the shared Pi title behavior, current-session reload, and existing migration tools until their replacements are proven.
+- Stop deploying Herdr-only config and launcher files on both platforms. Do not delete anyone's installed files or disturb active sessions. Keep the shared Pi title behavior, current-session reload, and existing migration tools until their replacements are proven.
 - Require Rex in both readiness profiles. Render both platforms in portability tests and assert the hooks make no Herdr calls. Preserve the checks against second lifecycle managers.
 - Correct active guidance to target Rex for new work while honoring the actual owner of existing sessions. Keep the concurrent Rex picker work separate.
 
@@ -45,7 +45,7 @@ Fedora 44 runs interactive work locally and hosts persistent Rex sessions for th
 1. In a fresh Fedora login shell, verify `command -v rex` and `rex version`. Check the existing server with `rex --autostart=false whoami --json`. Do not start a second server to mask a failed lookup.
 2. Follow the [Fedora smoke checks](fedora-smoke-checks.html) locally, including a real Pi child. The Lua picker fixture (`lua tests/rex/test-fedora-workspace-tools.lua`) checks server-side tool resolution, not native Linux or remote client behavior.
 3. From the Mac, select the existing Fedora host and reconnect to that exact session. Verify the same Pi conversation, child lifecycle and local-only reload. Local picker actions refuse remote contexts; use the Fedora terminal rather than opening a Mac checkout by mistake.
-4. Only after verification, review legacy files, integration state and services separately. Retiring source does not uninstall a running host, rewrite Spin keybindings or remove private mods. Leave the external subagent package's host detection intact. Codespaces remains a separate migration.
+4. Only after verification, review legacy files, integration state and services separately. Retiring source does not uninstall a running host, rewrite Spin keybindings or remove private mods. Leave the external subagent package's host detection intact. The local Herdr Codespaces helper is retired. The Rex replacement is a separate workstream; do not remove remote state or stop Codespaces as part of local cleanup.
 
 ## Release and rollback
 

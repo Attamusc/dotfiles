@@ -2,6 +2,7 @@
 .local/bin/install-herdr-jj-workbench
 .config/herdr-app/jj-workbench-release.json
 .local/bin/pi-restart-all
+.local/bin/herdr-codespace
 .pi/agent/extensions/reload-all/agents.ts
 .pi/agent/extensions/reload-all/index.ts
 .pi/agent/test/reload-all.test.mjs

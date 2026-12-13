@@ -2053,7 +2053,7 @@ PY
   [[ -f "$rendered/.pi/agent/extensions/session-title/index.ts" ]] || fail "$target lost Pi session titles"
   for legacy_path in .local/bin/install-herdr-jj-workbench .config/herdr-app/jj-workbench-release.json \
       .pi/agent/extensions/herdr-session-title/index.ts .pi/agent/test/herdr-session-title.test.mjs \
-      .local/bin/pi-restart-all .pi/agent/extensions/reload-all/index.ts \
+      .local/bin/herdr-codespace .local/bin/pi-restart-all .pi/agent/extensions/reload-all/index.ts \
       .pi/agent/extensions/reload-all/agents.ts .pi/agent/test/reload-all.test.mjs; do
     [[ ! -e "$rendered/$legacy_path" && ! -L "$rendered/$legacy_path" ]] || fail "$target still deploys $legacy_path"
     grep -Fxq "$legacy_path" "$PUBLIC_SOURCE/.chezmoiremove" || fail "missing retirement path: $legacy_path"
