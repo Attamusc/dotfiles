@@ -3,7 +3,7 @@ name: evidence
 description: evidence phase for the isolated Atta workflow
 model: {{ includeTemplate "pi-sol-model" (dict "sourceDir" .chezmoi.sourceDir) }}
 thinking: high
-tools: read, bash, codemode, mcp__*
+tools: read, bash, codemode, mcp__*, lsp
 spawning: false
 auto-exit: true
 system-prompt: append

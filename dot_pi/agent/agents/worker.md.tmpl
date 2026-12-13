@@ -1,7 +1,7 @@
 ---
 name: worker
 description: Implements tasks from todos - writes code, runs tests, commits with polished messages
-tools: read, bash, write, edit, todo
+tools: read, bash, write, edit, todo, lsp
 deny-tools: claude
 model: {{ includeTemplate "pi-sol-model" (dict "sourceDir" .chezmoi.sourceDir) }}
 thinking: low

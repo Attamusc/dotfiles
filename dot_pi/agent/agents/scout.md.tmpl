@@ -1,7 +1,7 @@
 ---
 name: scout
 description: Fast codebase reconnaissance - maps existing code, conventions, and patterns for a task
-tools: read, bash, write
+tools: read, bash, write, lsp
 deny-tools: claude
 model: {{ includeTemplate "pi-model-provider" (dict "family" "gpt" "sourceDir" .chezmoi.sourceDir) }}/gpt-6-luna
 thinking: low

@@ -93,6 +93,8 @@ Exploratory search is the largest source of wasted context. Measured on this rep
 
 **Locate first, read second.**
 
+Use `rg` to discover files and text. In a trusted workspace, use `lsp` for a known symbol's definition or references, or for focused diagnostics on a specific file. Language servers and project plugins run with your permissions; use `rg` and `read` instead on untrusted checkouts.
+
 ```bash
 rg -l 'pattern' path/          # which files match
 rg -c 'pattern' path/          # how many times, per file

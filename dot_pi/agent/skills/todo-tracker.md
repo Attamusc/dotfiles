@@ -5,7 +5,8 @@ disable-model-invocation: true
 
 # todo-tracker
 
-This document defines the shared conventions for pi's built-in file-based `todo` tool.
+Pi's `todos` extension provides the `todo` tool and `/todos` UI. It uses
+`@attamusc/agent-tasks/core` for storage, mutations and locking.
 The planner uses it to create tickets; `implement` and `code-review` use it to read and
 work them. There is no per-repo tracker configuration.
 

@@ -1,7 +1,7 @@
 ---
 name: researcher
 description: Deep research agent — fetches and analyses external sources, code, and telemetry, then synthesises findings
-tools: read, bash, write, codemode
+tools: read, bash, write, codemode, lsp
 model: {{ includeTemplate "pi-model-provider" (dict "family" "gpt" "sourceDir" .chezmoi.sourceDir) }}/gpt-6.1-terra
 thinking: high
 spawning: false
