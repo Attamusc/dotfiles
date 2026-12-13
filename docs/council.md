@@ -36,3 +36,46 @@ with their arguments intact and don't start Goals. Use the Goals fixture
 to check that a delivered child report reaches the evaluator alongside
 the objective. Scripted replies can't verify natural-language skill selection,
 review quality, repair decisions or live provider access.
+
+## Rollout on each machine
+
+1. Inspect the rendered Pi settings and any [package source override](private-overlays.md#pi-settings).
+   A local replacement must also omit the bundled Council. Refresh the
+   subagents checkout to the selected revision before enabling the skill.
+   Don't rely on discovery order to resolve duplicates.
+2. Review the [Sol template](../dot_pi/agent/agents/council-sol.md.tmpl) and
+   [staged profile examples](../.chezmoitemplates/native-agent-definitions/README.md).
+   Sol follows the GPT provider map. Opus and Neon are **not** automatically
+   installed. Retain existing trusted profiles or provision the named seats
+   for this host. A different provider may need a different model identifier.
+   Confirm workspace trust and permission scope separately.
+3. After the approved dotfiles apply, start fresh Pi in the target project.
+   Inspect command sources without prompting a model:
+
+   ```sh
+   printf '%s\n' '{"type":"get_commands","id":"sources"}' |
+     pi --mode rpc --no-session |
+     jq -c 'select(.id=="sources") | .data.commands[] |
+       select(.name=="skill:council" or .name=="goal") |
+       [.name,.sourceInfo.path]'
+   ```
+
+   Expect one `skill:council` from the managed user skill, never a plugin
+   or project shadow. If using Goals, expect one `goal` from the chosen
+   extension. Inspect `subagent_capabilities` with search `council` for
+   all three intended profiles. Discovery alone doesn't prove execution.
+   Stop on unexpected sources, absent controls or unavailable profiles.
+4. With live review authorized, start with a bounded read-only trial.
+   Verify that three independent reports arrive before trying repairs.
+
+## One-shot objective
+
+```text
+/goal Implement the parser change in the approved plan. Use subagents for
+independent work. Fix confirmed in-scope issues. Keep going until npm test
+passes and Council finds no blockers on the final revision. Don't publish.
+```
+
+Use a single input message. Add an explicit per-seat floor only when that
+is the desired outcome. Goals can continue after an early answer, not
+override a budget, an unavailable seat or a lack of justified next steps.
