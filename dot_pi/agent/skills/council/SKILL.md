@@ -74,6 +74,30 @@ meet it on the same current revision. Never average or carry scores forward.
 Report readiness separately: a low score isn't a fix and a high one doesn't
 clear a failed check.
 
-For an explicit fix-and-recheck request, fix confirmed in-scope issues and rerun the affected checks. Recheck the repaired issue; reconvene the full panel only on decision-changing evidence or a material revision, at most three full rounds total. Give a fresh panel the evidence without earlier scores or arguments about the verdict. Stop when required checks pass and confirmed blockers are closed, or explain what remains. Don't reroll scores or widen scope. Council authorizes no commit, PR edit, push, apply, or other external action and doesn't replace required human approval.
+## Repair and recheck
+
+Review once by default. A score request alone doesn't authorize edits.
+When asked to fix issues or pursue an outcome through repairs:
+
+1. Group duplicate findings. Track defect, missing proof or suggestion;
+   blocking impact; and whether each is unverified, confirmed, rejected,
+   resolved or outstanding. Keep this in conversation. Explain rejections.
+2. Investigate plausible high-impact concerns first. Repair confirmed
+   in-scope defects, supply required proof and rerun affected checks.
+   Don't widen scope or implement optional changes for points.
+3. Verify narrow fixes directly. Seek a targeted recheck for remaining
+   uncertainty. Reconvene the full panel after material changes, new
+   decision-changing evidence or when the final revision needs all seats.
+   A targeted check isn't a fresh panel. Send fresh evidence, not verdicts.
+
+Default to three full rounds total for repairs. An explicit longer pursuit
+such as “keep going until every seat reaches 9.5” can continue beyond three
+while concrete new work remains within the authorized scope and budget.
+Respect stricter limits. Stop on success, exhausted budget, a missing
+prerequisite or no justified next action. Never reroll unchanged work.
+State any unmet condition and what would allow progress.
+
+Council grants no authority to commit, publish, apply, deploy or bypass
+required approval.
 
 Based on [tstack Council](https://github.com/t3dotgg/tstack/blob/1a1d7b076a633d31a33b2f3b984b7f9a9351246d/skills/council/SKILL.md).
