@@ -1213,6 +1213,7 @@ expected_packages=[
     "git:github.com/Attamusc/pi-television@c3826bc268e05a1045e1d2339fc5a0cd3fd17a7e",
     "git:github.com/Attamusc/pi-lsp@c548647c1c627af33d8d62156bf88714207e0e00",
     "git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48",
+    "git:github.com/Attamusc/pi-goals@aa7b9788aa12d0fda726adf36478befd771bc766",
 ]
 assert settings["packages"] == expected_packages
 assert settings["extensions"] == []
@@ -1629,8 +1630,12 @@ check_machine_local_rendering() {
 
   mkdir -p "$rendered" "$(dirname "$target")" "$private/pi/agent" "$private/copilot"
   printf '%s\n' '{"lastChangelogVersion":"9.2.1","theme":"destination-only"}' >"$target"
-  jq -n --arg old "$package_pin" --arg new "$local_package" \
-    '{lastChangelogVersion:"0.0.1",packageSourceOverrides:{($old):$new}}' >"$private/pi/agent/settings.json"
+  local goals_pin
+  goals_pin=$(jq -er '.packages[] | strings | select(startswith("git:github.com/Attamusc/pi-goals@"))' \
+    "$PUBLIC_SOURCE/.data/pi/agent/settings.json")
+  jq -n --arg old "$package_pin" --arg new "$local_package" --arg goals "$goals_pin" \
+    '{lastChangelogVersion:"0.0.1",extensions:["-extensions/example.ts"],
+      packageSourceOverrides:{($old):$new,($goals):"~/dev/pi-goals"}}' >"$private/pi/agent/settings.json"
   printf '%s\n' '{"autoUpdatesChannel":"stable"}' >"$private/copilot/settings.json"
   printf '%s\n' '{"mcpServers":{"pi-only":{"url":"https://pi-only.example.invalid/mcp"}}}' >"$private/pi/agent/mcp-pi-only.json"
   printf '%s\n' '{"mcpServers":{"shared":{"url":"https://shared.example.invalid/mcp"}}}' >"$private/pi/agent/mcp.json"
@@ -1641,7 +1646,9 @@ check_machine_local_rendering() {
   render_source_template darwin arm64 '' '' dot_config/opencode/private_opencode.jsonc.tmpl "$rendered/opencode.json"
   jq -e '.lastChangelogVersion == "9.2.1" and .theme == "system"' "$rendered/settings.json" >/dev/null
   jq -e --arg old "$package_pin" --arg new "$local_package" --slurpfile public "$PUBLIC_SOURCE/.data/pi/agent/settings.json" \
-    '(has("packageSourceOverrides") | not) and .packages == ($public[0].packages | map(if . == $old then $new else . end))' \
+    --arg goals "$goals_pin" \
+    '(has("packageSourceOverrides") | not) and .extensions == ["-extensions/example.ts"] and
+     .packages == ($public[0].packages | map(if . == $old then $new elif . == $goals then "~/dev/pi-goals" else . end))' \
     "$rendered/settings.json" >/dev/null || fail 'local Pi package must replace the exact public source in place'
   jq -e '.autoUpdatesChannel == "stable" and .model == "gpt-6.2-sol"' "$rendered/copilot.json" >/dev/null
   jq -e '.mcpServers | keys == ["pi-only", "shared"]' "$rendered/mcp.json" >/dev/null
