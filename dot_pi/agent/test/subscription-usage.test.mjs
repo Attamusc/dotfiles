@@ -34,7 +34,7 @@ test("extension registers the usage command and refresh lifecycle", async () => 
     "agent_settled",
     "session_shutdown",
   ]);
-  assert.equal(commands.get("usage").description, "Show Codex and Claude subscription usage");
+  assert.equal(commands.get("usage").description, "Show Codex, Claude and Antigravity quotas and Copilot session costs");
 
   for (const [name, handler] of events) handler({}, {});
   await commands.get("usage").handler("", {});

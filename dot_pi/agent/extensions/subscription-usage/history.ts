@@ -153,7 +153,8 @@ function projectObservation(value: unknown): QuotaObservationV1 | undefined {
   if (observation.schemaVersion !== 1 || !isCanonicalUtcDate(observation.observedAt) ||
     !boundedString(observation.runtimeSeriesId) ||
     !REFRESH_REASONS.has(observation.refreshReason as RefreshReason) ||
-    (observation.providerId !== "openai-codex" && observation.providerId !== "anthropic") ||
+    (observation.providerId !== "openai-codex" && observation.providerId !== "anthropic" &&
+      observation.providerId !== "antigravity") ||
     !optionalString(observation.plan) || !Array.isArray(observation.windows) ||
     observation.windows.length > 100) {
     return undefined;

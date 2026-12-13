@@ -14,6 +14,7 @@ import {
 import {
   fetchProviderUsage,
   providerName,
+  PI_PROVIDER_IDS,
   PROVIDER_IDS,
   type ProviderId,
 } from "./providers.ts";
@@ -21,7 +22,7 @@ import { createQuotaHistory, type QuotaHistoryHealth } from "./history.ts";
 import { createUsageLifecycle } from "./lifecycle.ts";
 import { registerUsageEvents } from "./register.ts";
 import {
-  formatDashboardLines,
+  formatSessionDashboard,
   formatFooterStatus,
   selectFooterWindows,
   type UsageSnapshot,
@@ -31,13 +32,13 @@ const STATUS_ID = "subscription-usage";
 
 function dashboardComponent(
   theme: Theme,
-  snapshots: UsageSnapshot[],
+  dashboard: string[],
   errors: Map<ProviderId, string>,
   historyHealth: QuotaHistoryHealth,
   done: () => void,
 ) {
   function buildContent(): Container {
-    const lines = formatDashboardLines(snapshots).slice(2);
+    const lines = dashboard.slice(2);
     lines.push("", historyHealth.enabled ? "History: enabled" : "History: unavailable");
     if (errors.size > 0) {
       lines.push("", "UNAVAILABLE");
@@ -129,7 +130,7 @@ export default function subscriptionUsage(pi: ExtensionAPI) {
     const { snapshots, errors } = state;
     if (!ctx.hasUI) return;
     const providerId = ctx.model?.provider as ProviderId | undefined;
-    if (!providerId || !PROVIDER_IDS.includes(providerId)) {
+    if (!providerId || !PI_PROVIDER_IDS.includes(providerId)) {
       ctx.ui.setStatus(STATUS_ID, undefined);
       return;
     }
@@ -193,10 +194,13 @@ export default function subscriptionUsage(pi: ExtensionAPI) {
         return snapshot ? [snapshot] : [];
       });
 
+      const dashboard = formatSessionDashboard(
+        orderedSnapshots, ctx.sessionManager.getBranch(), ctx.model?.provider === "github-copilot",
+      );
       if (ctx.mode !== "tui") {
         if (ctx.hasUI) {
           ctx.ui.notify([
-            ...formatDashboardLines(orderedSnapshots),
+            ...dashboard,
             "",
             historyHealth.enabled ? "History: enabled" : "History: unavailable",
           ].join("\n"), "info");
@@ -206,7 +210,7 @@ export default function subscriptionUsage(pi: ExtensionAPI) {
 
       await ctx.ui.custom<void>(
         (_tui, theme, _keybindings, done) =>
-          dashboardComponent(theme, orderedSnapshots, errors, historyHealth, () => done(undefined)),
+          dashboardComponent(theme, dashboard, errors, historyHealth, () => done(undefined)),
         {
           overlay: true,
           overlayOptions: {

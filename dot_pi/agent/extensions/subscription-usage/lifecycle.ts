@@ -1,6 +1,6 @@
 import type { QuotaHistory, QuotaHistoryHealth, RefreshReason } from "./history.ts";
 import type { ProviderId } from "./providers.ts";
-import { PROVIDER_IDS } from "./providers.ts";
+import { PI_PROVIDER_IDS, PROVIDER_IDS } from "./providers.ts";
 import { LatestRequestGate } from "./refresh-state.ts";
 import type { UsageSnapshot } from "./usage.ts";
 
@@ -10,7 +10,7 @@ interface LifecycleContext {
 }
 
 interface UsageLifecycleDependencies<Context extends LifecycleContext> {
-  fetchUsage(providerId: ProviderId, ctx: Context): Promise<UsageSnapshot>;
+  fetchUsage(providerId: ProviderId, ctx: Context): Promise<UsageSnapshot | undefined>;
   createHistory(): QuotaHistory;
   updateFooter(
     state: { snapshots: Map<ProviderId, UsageSnapshot>; errors: Map<ProviderId, string> },
@@ -62,18 +62,24 @@ export function createUsageLifecycle<Context extends LifecycleContext>(
     try {
       const snapshot = await dependencies.fetchUsage(providerId, ctx);
       if (!requestGate.isCurrent(ticket)) return;
-      snapshots.set(providerId, snapshot);
       errors.delete(providerId);
-      record(snapshot, reason);
+      if (snapshot) {
+        snapshots.set(providerId, snapshot);
+        record(snapshot, reason);
+      } else {
+        snapshots.delete(providerId);
+      }
     } catch (error) {
       if (!requestGate.isCurrent(ticket)) return;
+      if (providerId === "antigravity") snapshots.delete(providerId);
       errors.set(providerId, error instanceof Error ? error.message : "request failed");
     }
     if (requestGate.isCurrent(ticket)) dependencies.updateFooter({ snapshots, errors }, ctx);
   }
 
   async function refreshAll(ctx: Context, reason: RefreshReason): Promise<void> {
-    await Promise.all(PROVIDER_IDS.map((providerId) => refreshProvider(providerId, ctx, reason)));
+    const providers = reason === "usage" ? PROVIDER_IDS : PI_PROVIDER_IDS;
+    await Promise.all(providers.map((providerId) => refreshProvider(providerId, ctx, reason)));
   }
 
   return {
@@ -96,11 +102,11 @@ export function createUsageLifecycle<Context extends LifecycleContext>(
     async modelSelect(event: { model: { provider: string } }, ctx: Context): Promise<void> {
       dependencies.updateFooter({ snapshots, errors }, ctx);
       const providerId = event.model.provider as ProviderId;
-      if (PROVIDER_IDS.includes(providerId)) await refreshProvider(providerId, ctx, "model_select");
+      if (PI_PROVIDER_IDS.includes(providerId)) await refreshProvider(providerId, ctx, "model_select");
     },
     async agentSettled(_event: unknown, ctx: Context): Promise<void> {
       const providerId = ctx.model?.provider as ProviderId | undefined;
-      if (providerId && PROVIDER_IDS.includes(providerId)) {
+      if (providerId && PI_PROVIDER_IDS.includes(providerId)) {
         await refreshProvider(providerId, ctx, "agent_settled");
       }
     },

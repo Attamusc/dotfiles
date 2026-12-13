@@ -1,3 +1,5 @@
+import { type Branch, formatCost, sessionCosts } from "../../shared/session-cost.ts";
+
 export interface UsageWindow {
   id: string;
   label: string;
@@ -8,7 +10,7 @@ export interface UsageWindow {
 }
 
 export interface UsageSnapshot {
-  providerId: "openai-codex" | "anthropic";
+  providerId: "openai-codex" | "anthropic" | "antigravity";
   providerName: string;
   plan?: string;
   windows: UsageWindow[];
@@ -134,6 +136,8 @@ export function parseCodexUsage(data: any): UsageSnapshot {
 }
 
 function shortScope(scope: string): string {
+  if (scope === "Gemini Models") return "Gemini";
+  if (scope === "Claude and GPT models") return "Claude/GPT";
   const codexName = scope.match(/codex-(.+)$/i)?.[1];
   return codexName ?? scope;
 }
@@ -171,6 +175,29 @@ export function formatDashboardLines(
     }
     lines.push(...snapshot.details.map((detail) => `  ${detail}`));
   });
+  return lines;
+}
+
+export function formatSessionDashboard(
+  snapshots: UsageSnapshot[],
+  branch: Branch,
+  copilotActive: boolean,
+): string[] {
+  const { recorded, estimated, unknown, calls, priced, listPrice } = sessionCosts(branch, "copilot");
+  if (!calls && !copilotActive) return formatDashboardLines(snapshots);
+  const lines = snapshots.length ? [...formatDashboardLines(snapshots), ""] : ["SUBSCRIPTION USAGE", ""];
+
+  lines.push("GitHub Copilot · current branch");
+  if (!calls) return [...lines, "  No Copilot calls yet."];
+  const usd = (n: number) => n > 0 && n < 0.001 ? "<$0.001" : formatCost(n, false);
+  if (recorded !== undefined) lines.push(`  Recorded: ${usd(recorded)}`);
+  if (estimated !== undefined) lines.push(`  Estimated (unreported cost): ${usd(estimated)}`);
+  if (unknown) lines.push(`  Unknown cost: ${unknown} call${unknown === 1 ? "" : "s"}`);
+  const coverage = priced && priced < calls ? ` (${priced} of ${calls} calls)` : "";
+  lines.push(
+    `  List-price equivalent: ${priced ? usd(listPrice) : "unavailable"}${coverage}`,
+    "  For comparison only. Not a bill or quota.",
+  );
   return lines;
 }
 

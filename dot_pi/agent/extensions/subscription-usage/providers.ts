@@ -1,3 +1,4 @@
+import { fetchAntigravity } from "./antigravity.ts";
 import {
   parseAnthropicUsage,
   parseCodexUsage,
@@ -6,10 +7,12 @@ import {
 
 const REQUEST_TIMEOUT_MS = 10_000;
 
-export const PROVIDER_IDS = ["openai-codex", "anthropic"] as const;
+export const PROVIDER_IDS = ["openai-codex", "anthropic", "antigravity"] as const;
+export const PI_PROVIDER_IDS: readonly ProviderId[] = ["openai-codex", "anthropic"];
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 export function providerName(providerId: ProviderId): string {
+  if (providerId === "antigravity") return "Antigravity";
   return providerId === "openai-codex" ? "Codex" : "Claude";
 }
 
@@ -50,7 +53,8 @@ async function requestJson(
 export async function fetchProviderUsage(
   providerId: ProviderId,
   runtime: ProviderRuntime,
-): Promise<UsageSnapshot> {
+): Promise<UsageSnapshot | undefined> {
+  if (providerId === "antigravity") return fetchAntigravity(runtime.signal);
   const accessToken = await runtime.resolveAccessToken(providerId);
   if (!accessToken) throw new Error("not signed in");
 

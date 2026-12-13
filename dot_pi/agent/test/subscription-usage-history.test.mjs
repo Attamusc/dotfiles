@@ -58,6 +58,19 @@ test("quota history survives restart and merges runtime shards chronologically",
   ]);
 });
 
+test("Antigravity quota groups round-trip alongside existing history", async () => {
+  const stateRoot = await temporaryRoot();
+  const history = createQuotaHistory({ stateRoot, runtimeSeriesId: "agy" });
+  const windows = [{ id: "gemini-weekly", label: "7d", scope: "Gemini Models", usedPercent: 4, resetsAt: 1797274532 }];
+  history.record(snapshot(10), "usage");
+  history.record({ providerId: "antigravity", providerName: "Antigravity", windows, details: [] }, "usage");
+  await history.flush(1_000);
+  const { observations, diagnostics } = await createQuotaHistory({ stateRoot, runtimeSeriesId: "next" }).read();
+  assert.deepEqual(diagnostics, []);
+  assert.equal(observations.length, 2);
+  assert.deepEqual(observations.find(o => o.providerId === "antigravity").windows, windows);
+});
+
 test("quota history serializes records within its runtime shard", async () => {
   const stateRoot = await temporaryRoot();
   let milliseconds = 0;

@@ -23,7 +23,7 @@ export function registerUsageEvents<Context>(
   pi.on("agent_settled", handlers.agentSettled);
   pi.on("session_shutdown", handlers.sessionShutdown);
   pi.registerCommand("usage", {
-    description: "Show Codex and Claude subscription usage",
+    description: "Show Codex, Claude and Antigravity quotas and Copilot session costs",
     handler: handlers.usage,
   });
 }
