@@ -212,16 +212,26 @@ export function selectFooterWindows(
     .slice(0, 1);
 }
 
+function resetCountdown(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+  return hours ? `${hours}h` : "<1h";
+}
+
 export function formatFooterStatus(
   snapshot: UsageSnapshot,
   activeModelId: string,
+  now = Math.floor(Date.now() / 1000),
 ): string | undefined {
   const closest = selectFooterWindows(snapshot, activeModelId)[0];
   if (!closest) return snapshot.footerStatus?.text;
 
   const remaining = Math.round(100 - closest.usedPercent);
   const scope = closest.scope ? `${shortScope(closest.scope)} ` : "";
-  return `${scope}${closest.label} ${remaining}%`;
+  const status = `${scope}${remaining}%`;
+  if (!closest.resetsAt) return status;
+  if (closest.resetsAt <= now) return "/usage";
+  return `${status} (${resetCountdown(closest.resetsAt - now)})`;
 }
 
 export function parseAnthropicUsage(data: any): UsageSnapshot {

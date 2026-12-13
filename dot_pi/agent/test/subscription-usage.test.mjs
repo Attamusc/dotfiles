@@ -355,7 +355,7 @@ test("Claude reports when third-party extra usage is disabled", () => {
   });
   assert.deepEqual(snapshot.details, ["⚠ Extra usage disabled for third-party apps"]);
   assert.ok(formatDashboardLines([snapshot]).includes("  ⚠ Extra usage disabled for third-party apps"));
-  assert.equal(formatFooterStatus(snapshot, "claude-sonnet-5"), "5h 100%");
+  assert.equal(formatFooterStatus(snapshot, "claude-sonnet-5"), "100%");
 });
 
 test("footer shows only the closest limit relevant to the active model", () => {
@@ -388,8 +388,13 @@ test("footer shows only the closest limit relevant to the active model", () => {
     ],
   });
 
-  assert.equal(formatFooterStatus(snapshot, "gpt-5.3-codex-spark"), "7d 65%");
-  assert.equal(formatFooterStatus(snapshot, "gpt-5.6-sol"), "7d 65%");
+  const reset = 1789132009;
+  const status = (seconds) => formatFooterStatus(snapshot, "gpt-5.6-sol", reset - seconds);
+  assert.equal(formatFooterStatus(snapshot, "gpt-5.3-codex-spark", reset - 60), "65% (<1h)");
+  assert.equal(status(3 * 86400 + 4 * 3600), "65% (3d 4h)");
+  assert.equal(status(3660), "65% (1h)");
+  assert.equal(status(10), "65% (<1h)");
+  assert.equal(status(0), "/usage");
 });
 
 test("dashboard presents remaining headroom and reset times consistently", () => {

@@ -123,10 +123,13 @@ function dashboardComponent(
 }
 
 export default function subscriptionUsage(pi: ExtensionAPI) {
+  let countdown: ReturnType<typeof setTimeout> | undefined;
+
   function updateFooter(
     state: { snapshots: Map<ProviderId, UsageSnapshot>; errors: Map<ProviderId, string> },
     ctx: ExtensionContext,
   ): void {
+    clearTimeout(countdown);
     const { snapshots, errors } = state;
     if (!ctx.hasUI) return;
     const providerId = ctx.model?.provider as ProviderId | undefined;
@@ -146,7 +149,8 @@ export default function subscriptionUsage(pi: ExtensionAPI) {
     }
 
     const modelId = ctx.model?.id ?? "";
-    const status = formatFooterStatus(snapshot, modelId);
+    const now = Math.floor(Date.now() / 1000);
+    const status = formatFooterStatus(snapshot, modelId, now);
     const closest = selectFooterWindows(snapshot, modelId)[0];
     if (!status) {
       ctx.ui.setStatus(STATUS_ID, undefined);
@@ -160,6 +164,15 @@ export default function subscriptionUsage(pi: ExtensionAPI) {
       return;
     }
 
+    if (closest.resetsAt) {
+      const seconds = closest.resetsAt - now;
+      if (seconds <= 0) {
+        ctx.ui.setStatus(STATUS_ID, ctx.ui.theme.fg("dim", status));
+        return;
+      }
+      const delay = seconds < 3600 ? seconds : seconds % 3600 + 1;
+      countdown = setTimeout(() => updateFooter(state, ctx), delay * 1000);
+    }
     const remaining = 100 - closest.usedPercent;
     const color = remaining <= 10 ? "error" : remaining <= 25 ? "warning" : "success";
     ctx.ui.setStatus(STATUS_ID, ctx.ui.theme.fg(color, status));
@@ -182,6 +195,7 @@ export default function subscriptionUsage(pi: ExtensionAPI) {
     modelSelect: (event, ctx) => { void lifecycle.modelSelect(event, ctx); },
     agentSettled: (event, ctx) => { void lifecycle.agentSettled(event, ctx); },
     sessionShutdown: async (event, ctx) => {
+      clearTimeout(countdown);
       await lifecycle.sessionShutdown(event, ctx);
       if (ctx.hasUI) ctx.ui.setStatus(STATUS_ID, undefined);
     },

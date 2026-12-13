@@ -71,8 +71,10 @@ export function createUsageLifecycle<Context extends LifecycleContext>(
       }
     } catch (error) {
       if (!requestGate.isCurrent(ticket)) return;
-      if (providerId === "antigravity") snapshots.delete(providerId);
-      errors.set(providerId, error instanceof Error ? error.message : "request failed");
+      const message = error instanceof Error ? error.message : "request failed";
+      const expired = providerId === "anthropic" && /invalid_grant|refresh token expired/i.test(message);
+      if (expired || providerId === "antigravity") snapshots.delete(providerId);
+      errors.set(providerId, expired ? "Session expired. Run /login and select Anthropic." : message);
     }
     if (requestGate.isCurrent(ticket)) dependencies.updateFooter({ snapshots, errors }, ctx);
   }

@@ -47,6 +47,24 @@ for (const [method, reason] of [
   });
 }
 
+test("expired Claude login replaces stale quota and raw OAuth diagnostics until recovery", async () => {
+  let expired = false;
+  const { lifecycle } = harness(async () => {
+    if (expired) throw new Error('OAuth refresh failed for anthropic: body={"error":"invalid_grant","error_description":"Refresh token expired"}; stack=Error');
+    return snapshots.anthropic;
+  });
+  const ctx = { hasUI: true, model: { provider: "anthropic" } };
+  await lifecycle.agentSettled({}, ctx);
+  expired = true;
+  await lifecycle.agentSettled({}, ctx);
+  assert.equal(lifecycle.state().errors.get("anthropic"), "Session expired. Run /login and select Anthropic.");
+  assert.equal(lifecycle.state().snapshots.has("anthropic"), false);
+  expired = false;
+  await lifecycle.agentSettled({}, ctx);
+  assert.equal(lifecycle.state().errors.has("anthropic"), false);
+  assert.equal(lifecycle.state().snapshots.get("anthropic"), snapshots.anthropic);
+});
+
 test("failed and stale refreshes are not recorded", async () => {
   const old = deferred();
   let calls = 0;
