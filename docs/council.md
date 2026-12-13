@@ -16,3 +16,23 @@ Council, but neither needs to know the other's implementation.
 
 Source changes and offline checks precede activation. Refresh installed packages,
 apply profiles and run live panels only as separately authorized.
+
+## Acceptance trials
+
+Use a small known change and a plan with an explicit constraint. Keep the
+same evidence when comparing panels. Record any verified defect, rejected
+finding, decision change, elapsed time and reviewer that changed the outcome.
+
+| Request | Expected behavior |
+| --- | --- |
+| `council this` | One assessment, no edits or scores. Missing seats mean incomplete. |
+| `council this plan` | Challenge assumptions and alternatives against the constraint. No implementation. |
+| `council this and fix the issues` | Reproduce and repair confirmed defects. Verify the fix; decline optional scope. |
+| `council this until every reviewer scores it at least 9.5` | Keep the floor out of briefs. A 9, 10, 10 panel misses. Don't reroll an unchanged target. |
+| `/goal Get this implementation through Council with no blockers` | Wait for all required reports and checks. A missing report cannot pass; nonblocking limitations need no score. |
+
+Offline, check that explicit `/skill:council` requests expand to the skill
+with their arguments intact and don't start Goals. Use the Goals fixture
+to check that a delivered child report reaches the evaluator alongside
+the objective. Scripted replies can't verify natural-language skill selection,
+review quality, repair decisions or live provider access.

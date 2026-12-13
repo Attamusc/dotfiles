@@ -1257,7 +1257,7 @@ for document in (settings, mcp, opencode):
 PY
 
   mkdir -p "$pi_routing_public" "$pi_routing_private"
-  for agent in adversarial-reviewer planner researcher private_reviewer scout private_validator worker evidence maker checker judge prose-checker; do
+  for agent in adversarial-reviewer council-sol planner researcher private_reviewer scout private_validator worker evidence maker checker judge prose-checker; do
     render_source_template darwin arm64 '' '' \
       "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_public/${agent#private_}.md"
   done
@@ -1283,7 +1283,7 @@ EOF
   "extensions": ["-extensions/github-copilot-dynamic/index.ts"]
 }
 EOF
-  for agent in adversarial-reviewer planner researcher private_reviewer scout private_validator worker evidence maker checker judge prose-checker; do
+  for agent in adversarial-reviewer council-sol planner researcher private_reviewer scout private_validator worker evidence maker checker judge prose-checker; do
     render_source_template darwin arm64 '' '' \
       "dot_pi/agent/agents/$agent.md.tmpl" "$pi_routing_private/${agent#private_}.md"
   done
@@ -1314,6 +1314,7 @@ def check(root, gpt_provider, claude_provider, sol_model, expected_extensions, p
     planner_model = planner_model or sol_model
     expected_models = {
         "adversarial-reviewer.md": f"{claude_provider}/claude-opus-5.5",
+        "council-sol.md": f"{gpt_provider}/{sol_model}",
         "planner.md": f"{gpt_provider}/{planner_model}",
         "researcher.md": f"{gpt_provider}/gpt-6.1-terra",
         "reviewer.md": f"{claude_provider}/claude-opus-5.5",
