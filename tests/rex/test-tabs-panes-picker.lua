@@ -68,6 +68,7 @@ local function reset()
   assert(loadfile(config, "t", setmetatable({ os = { time = function() return clock end } }, { __index = _G })))()
   assert(bindings["ctrl+b>t"] == "tabs_panes_picker")
   assert(bindings["ctrl+k"] == "tabs_panes_picker")
+  assert(bindings["ctrl+b>shift+t"] == "tabs_panes_floating_preview")
 end
 
 local function run(id)

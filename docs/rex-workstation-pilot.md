@@ -18,6 +18,43 @@ The right side shows only activity symbols: `•••` working, `?` needs input
 
 The action uses Rex’s own picker and checks the selected IDs again before switching. The Lua fixture covers remote filtering, title and status rules, and stale selections. The disposable server test verifies cross-session focus and the exact client switch request; it does not deliver the shortcut or render the palette in the app. To enable it, apply `~/.config/rex/init.lua` and run `rex config reload` on the local server.
 
+### Floating Attention Inbox
+
+**Tabs & Panes: Floating Preview…** (`Ctrl+B`, then `Shift+T`) opens the Attention Inbox in a centered Rex floating terminal. It uses the same local rows and activity order as **Switch…**, minus other floating pickers. `Ctrl+K` and `Ctrl+B`, then `T` still invoke the native picker. `Ctrl+B`, then `Z` opens a plain floating terminal using Rex’s **New Floating Pane** action.
+
+The list has three sections: **Needs attention**, **Recent & running**, and **Other panes**. Search filters literal terms against the pane title, session, and tab without reordering matches. Section labels are not selectable and disappear if their section has no match. There are no column headings or side panel. A `●` marks the originating pane; each row’s age at the right edge is the time since its activity report at open, or `—` if there is no timestamp. A bottom line follows the highlight and shows activity, the foreground executable name, and its working directory. It does not show process arguments or IDs.
+
+Rex Server 1.0.1 / API 31 offers `terminal.format` and `rex capture`, but neither can select only the visible screen. The picker never calls capture. Rows and the selected ID go through private pipes, with no preview or history file. Other clients viewing the same tab can see the picker, including pane titles and working directories. Use an unshared tab with throwaway panes for testing.
+
+The palette action returns immediately; a separate Rex Lua worker opens the layer and reads the selected ID. `attention-inbox.lua` runs in Rex’s bundled Lua inside the popup and uses `stty` to set and restore terminal mode. No fzf or separate runtime is needed. The worker closes the layer before changing focus. Esc restores the focus beneath the popup. The worker times out after about 24 seconds and removes the idle popup. Jumps out of the source tab ask the invoking app to run `session.select` using its existing **Remote Control** permission; same-tab jumps do not use it. The floating pattern comes from [Omer’s rexessions](https://github.com/omerxx/rexessions); [Rex Floaters’ Pluck UI](https://github.com/enkelm/rex-floaters/blob/ea9d88d45126779f9566765bcda6ad0148c66f42/floaters/pluck/executor/ui.lua#L195-L312) is a reference for the Lua terminal loop. Neither is a dependency.
+
+`lua tests/rex/test-attention-inbox.lua` checks filtering, sections, and narrow layouts. `python3 -B tests/rex/test-floating-tabs-panes-picker.py` drives the Lua inbox in disposable Rex terminals. It checks the opener reply, rendering, keys, resize, exact server focus, the cross-session request received by a substitute client, stale targets, and cleanup. Neither test drives the Mac app.
+
+#### Mac app smoke test
+
+On Rex for Mac 1.0.0 with Rex Server 1.0.1 / API 31, the palette action opened the floating pane, but keystrokes did not reach it. The app test stopped there; Esc, Enter and stale-target handling are unverified in the app. The failure is consistent with the server ordering `client.action` and input on the same connection while the action waits for fzf. The disposable test sent input on a separate connection and did not exercise that ordering.
+
+The async revision was then applied to `~/.config/rex/init.lua` and reloaded as generation 11. The Mac operator reported that the sequence below passed: physical keys reached fzf, the metadata followed the highlight without a jump, Esc restored the origin, Enter landed on the exact split both within and across sessions, and a closed target caused no jump. The final server state confirmed `Origin-A` had focus with no popup or `Same-B` remaining, and `Cross-C` held focus in the other session. Remote Control was already on and was not changed. The richer fzf preview was applied as generation 12. The Lua inbox was applied as generation 13. The Mac operator reported a successful functional check, with a brief sizing flicker on open. Neither trial pane was missing afterward, so the stale-target case is verified on the disposable server only. To try it after approval, preview `chezmoi diff ~/.config/rex/init.lua ~/.config/rex/attention-inbox.lua`, apply those two files with `chezmoi apply --exclude=scripts ~/.config/rex/init.lua ~/.config/rex/attention-inbox.lua`, then run `rex --autostart=false config reload`. To roll back the action, restore the prior `init.lua` and reload after closing the picker.
+
+From a separate Terminal shell on this Mac, create two throwaway Rex sessions:
+
+```sh
+mark='printf "\033]0;%s\aSCREEN-%s\n" "$1" "$1"; exec /bin/sleep 600'
+a=$(rex new 'Picker POC A' --json --shell=none -- /bin/sh -c "$mark" marker Origin-A)
+as=$(printf '%s' "$a" | jq -er .session_id)
+origin=$(printf '%s' "$a" | jq -er '.initial_windows[0].block_ids[0]')
+same=$(rex split -s "$as" -b "$origin" --focus=false --json --shell=none -- /bin/sh -c "$mark" marker Same-B | jq -er '.block_ids[0]')
+b=$(rex new 'Picker POC B' --json --shell=none -- /bin/sh -c "$mark" marker Other-Anchor)
+bs=$(printf '%s' "$b" | jq -er .session_id)
+anchor=$(printf '%s' "$b" | jq -er '.initial_windows[0].block_ids[0]')
+rex split -s "$bs" -b "$anchor" --focus=false --shell=none -- /bin/sh -c "$mark" marker Cross-C
+```
+
+1. In Rex, select **Picker POC A** with `Origin-A` focused. Open the floating action from the palette. Try the arrow keys, then type `Same-B`. Press Ctrl+U to clear and type `Cross-C`. Check that the bottom detail line follows the highlight, no `SCREEN-…` text appears, and focus stays in the picker. Press Esc; `Origin-A` should still have focus.
+2. Reopen, type `Same-B`, then Enter. The popup should close onto `Same-B` in the same tab. Reopen, type `Cross-C`, then Enter. Rex should show **Picker POC B** focused on `Cross-C`, not `Other-Anchor`.
+3. Return to `Origin-A`, reopen, and highlight `Same-B`. In the separate Terminal run `rex block close -s "$as" "$same"`, then press Enter in the picker. The popup should close without a jump, leaving focus on `Origin-A`.
+4. Clean up only the test sessions: `rex kill "$as"` and `rex kill "$bs"`.
+
 ## Project and workspace actions
 
 | Shortcut | Palette action | Effect |

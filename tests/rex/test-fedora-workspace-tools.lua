@@ -39,11 +39,11 @@ rex = {
 }
 dofile(arg[1] or 'dot_config/rex/init.lua')
 for _, name in ipairs({'project_picker', 'workspace_start', 'jj_workspace_picker', 'pi_new_tab',
-                       'tabs_panes_picker'}) do
+                       'tabs_panes_picker', 'tabs_panes_floating_preview'}) do
   local success, err = pcall(actions[name], { client_id = 'fixture', server = 'fixture-remote' })
   assert(not success and tostring(err):find('from a local Rex session') and probes == 0 and not created, name)
 end
-print('PASS: all five local actions refuse remote contexts before tool discovery or session creation')
+print('PASS: all six local actions refuse remote contexts before tool discovery or session creation')
 local ctx = { client_id = 'fixture' }
 local workspace = actions.workspace_start
 workspace(ctx)
