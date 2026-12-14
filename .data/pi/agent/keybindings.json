@@ -23,6 +23,9 @@
     "alt+right",
     "alt+w"
   ],
+  "tui.altScreen.search": [
+    "ctrl+shift+s"
+  ],
   "tui.input.newLine": [
     "ctrl+enter"
   ],
