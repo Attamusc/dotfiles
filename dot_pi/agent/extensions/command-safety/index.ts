@@ -20,17 +20,21 @@ export default function commandSafety(pi: ExtensionAPI) {
 
     const isSubagent = Boolean(process.env.PI_SUBAGENT_AGENT);
     const destructiveDecision = inspectDestructiveCommand(event.input.command, { isSubagent });
-    if (destructiveDecision?.block) return destructiveDecision;
-    if (destructiveDecision?.confirm) {
-      if (!ctx.ui.isInteractive) {
-        return { block: true, reason: destructiveDecision.reason };
-      }
+    if (destructiveDecision) {
+      const { reason } = destructiveDecision;
+      const deny = (detail: string) => ({ block: true as const, reason: `${reason} ${detail}` });
+      if (destructiveDecision.block) return deny("Subagents cannot request approval.");
+      if (!ctx.hasUI) return deny("No confirmation UI is available.");
 
-      const confirmed = await ctx.ui.confirm(
-        "Authorize destructive command?",
-        `${destructiveDecision.reason}\n\n${event.input.command}`,
-      );
-      if (!confirmed) return { block: true, reason: destructiveDecision.reason };
+      try {
+        const confirmed = await ctx.ui.confirm(
+          "Authorize destructive command?",
+          `${reason}\n\n${event.input.command}`,
+        );
+        if (confirmed !== true) return deny("Approval declined or cancelled.");
+      } catch {
+        return deny("The confirmation dialog failed.");
+      }
     }
 
     if (!isSubagent) return;
