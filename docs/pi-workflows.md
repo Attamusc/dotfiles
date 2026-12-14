@@ -39,7 +39,7 @@ optional follow-up ideas do not make that outcome incomplete.
 
 ## Pi Goals
 
-The public Pi settings pin `git:github.com/Attamusc/pi-goals@aa7b9788aa12d0fda726adf36478befd771bc766`.
+The public Pi settings pin `git:github.com/Attamusc/pi-goals@5ed51343b2b7a43386c3d675e1208cdc4d449758`.
 Remove any direct Pi Goals entry from private `extensions` before switching.
 Don't add a second package or pass `-e`.
 
@@ -49,7 +49,7 @@ using your checkout directory, not its entry file:
 ```json
 {
   "packageSourceOverrides": {
-    "git:github.com/Attamusc/pi-goals@aa7b9788aa12d0fda726adf36478befd771bc766": "~/projects/github.com/attamusc/pi-goals"
+    "git:github.com/Attamusc/pi-goals@5ed51343b2b7a43386c3d675e1208cdc4d449758": "~/projects/github.com/attamusc/pi-goals"
   }
 }
 ```
@@ -63,7 +63,10 @@ Pi session after switching sources and check that `/goal` appears once.
 - `/goal --check npm test :: Fix the failure without weakening assertions`
   also asks a tool-free evaluator to assess the objective. Without `--check`,
   completion relies on that assessment alone. Citations don't prove correctness.
-- `/goal` shows status. `/goal pause` stops new continuations, not running jobs.
+- `/goal` opens the floating inspector in the TUI or reports status in RPC.
+  Press `h` for checkpoint history and `Esc` to return. Saved outcomes survive
+  reload; they do not certify the current workspace.
+- `/goal pause` stops new continuations, not running jobs.
   `/goal resume` starts a fresh budget; `/goal clear` removes the goal.
 
 Goals doesn't authorize new actions or override a workflow's stopping rules.
