@@ -1209,7 +1209,7 @@ expected_packages=[
     "git:github.com/HazAT/glimpse",
     "git:github.com/Attamusc/pi-interactive-subagents@3ae7df95adf28197d08d6ce613069592bb7bf600",
     "git:github.com/Attamusc/pi-television@c3826bc268e05a1045e1d2339fc5a0cd3fd17a7e",
-    "git:github.com/Attamusc/pi-lsp@c548647c1c627af33d8d62156bf88714207e0e00",
+    "git:github.com/Attamusc/pi-lsp@9d26e3364cc1483f5556eba87fdf83157ac3dbe0",
     "git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48",
     "git:github.com/Attamusc/pi-goals@5ed51343b2b7a43386c3d675e1208cdc4d449758",
 ]

@@ -23,7 +23,7 @@ Independent source review: PASS, no blockers for Tuner retirement, tracker wordi
 ### 2. Give `pi-lsp` a fair trial
 
 - [x] TODO-fa44bf69: Rendered scout, worker, maker, evidence, checker and researcher with `lsp` added. Added trusted-workspace navigation guidance; restricted review profiles unchanged. Source only.
-- [ ] TODO-3b58c17b: Installed `9d26e33` adds lazy loading after declared `c548647`. Local remote refs don't establish availability; verify before pinning. Confirm grants before applying. Test `composeFooterRuntime` lookup from a child and reassess after a few weeks.
+- [ ] TODO-3b58c17b: Source and installation now pin `9d26e33` (lazy loading), merged into upstream `main` in [pi-lsp #1](https://github.com/Attamusc/pi-lsp/pull/1). Confirm grants before applying. Test `composeFooterRuntime` lookup from a child and reassess after a few weeks.
 
 ### 3. Assess `pi-workflows` before deciding whether to retire it
 
