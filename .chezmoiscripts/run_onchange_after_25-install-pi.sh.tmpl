@@ -1,14 +1,33 @@
 #!/bin/bash
 set -euo pipefail
 
-{{ if and (eq .chezmoi.os "linux") (eq .chezmoi.arch "amd64") (eq .chezmoi.osRelease.id "fedora") (eq .chezmoi.osRelease.versionID "44") -}}
-version=1.8.0
+{{ $mac := and (eq .chezmoi.os "darwin") (has .chezmoi.arch (list "arm64" "amd64")) -}}
+{{ if or $mac (and (eq .chezmoi.os "linux") (eq .chezmoi.arch "amd64") (eq .chezmoi.osRelease.id "fedora") (eq .chezmoi.osRelease.versionID "44")) -}}
+version=1.10.0
+{{ if and $mac (eq .chezmoi.arch "arm64") -}}
+asset=pi-darwin-arm64.tar.gz
+sha256=f62b267c3f5a47b5cf2c560f883b599f530be1729e5a33b4df4769e9b32b1f8f
+{{ else if $mac -}}
+asset=pi-darwin-x64.tar.gz
+sha256=ef00212bb6347f81c9c0ab1fde4d07ba958ffb26078e07e6c6202ab1907fe4e6
+{{ else -}}
 asset=pi-linux-x64.tar.gz
-sha256=acb943e33e71fe6f4db786f869724d3f43fa20dccac5d6b6b7e0d7461831a2f0
+sha256=9d3ab63c88f9974b74526b206592f50b2ef6e5858a5016d174a0234b28a6bd82
+{{ end -}}
 root="$HOME/.local/share/pi-native"
 dest="$root/$version"
 bin="$HOME/.local/bin/pi"
 
+{{ if $mac -}}
+# Earlier Mac bootstraps required a manually installed executable.
+if [[ -f "$bin" && -x "$bin" ]]; then
+  target=$(readlink "$bin" || true)
+  if [[ "$target" != "$root/"* || ! -f "${target%/*}/.release-sha256" ]]; then
+    echo "[25 - Pi] Keeping manually installed Pi at $bin"
+    exit 0
+  fi
+fi
+{{ end -}}
 check_link() {
   if [[ -e "$bin" || -L "$bin" ]]; then
     local target
@@ -35,7 +54,16 @@ else
   trap 'exit 143' TERM
   curl -fsSL --retry 2 -o "$stage/$asset" \
     "https://github.com/earendil-works/pi/releases/download/v$version/$asset"
-  (cd "$stage"; printf '%s  %s\n' "$sha256" "$asset" | sha256sum -c -)
+  python3 - "$stage/$asset" "$sha256" <<'PY'
+import hashlib, sys
+
+digest = hashlib.sha256()
+with open(sys.argv[1], 'rb') as archive:
+    for chunk in iter(lambda: archive.read(1024 * 1024), b''):
+        digest.update(chunk)
+if digest.hexdigest() != sys.argv[2]:
+    sys.exit('Pi archive checksum FAILED')
+PY
   mkdir "$stage/$version"
   tar -xzf "$stage/$asset" --strip-components=1 -C "$stage/$version"
   if [[ $(PI_CODING_AGENT_DIR="$stage/profile" "$stage/$version/pi" --version) != "$version" ]]; then
@@ -52,5 +80,5 @@ fi
 
 check_link
 ln -sfn -- "$dest/pi" "$bin"
-printf '[25 - Fedora Pi] Standalone Pi %s at %s\n' "$version" "$bin"
+printf '[25 - Pi] Standalone Pi %s at %s\n' "$version" "$bin"
 {{ end -}}

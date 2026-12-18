@@ -7,11 +7,12 @@ import sys
 import tarfile
 import tempfile
 
-fedora, darwin = map(Path, sys.argv[1:])
-source = fedora.read_text()
+installer = Path(sys.argv[1])
+platform = sys.argv[2]
+source = installer.read_text()
 version = re.search(r"^version=(\d+\.\d+\.\d+)$", source, re.M)[1]
 sha = re.search(r"^sha256=([a-f0-9]{64})$", source, re.M)[1]
-url = f"https://github.com/earendil-works/pi/releases/download/v{version}/pi-linux-x64.tar.gz"
+url = f"https://github.com/earendil-works/pi/releases/download/v{version}/pi-{platform}.tar.gz"
 
 with tempfile.TemporaryDirectory() as work:
     work = Path(work)
@@ -49,16 +50,20 @@ with tempfile.TemporaryDirectory() as work:
         assert (result.returncode == 0) == ok, (result.returncode, result.stdout, result.stderr)
         return result.stdout + result.stderr
 
-    mac = work / "mac"
-    run(darwin, mac)
-    assert not list(mac.iterdir()) and not download_log.exists()
+    if platform.startswith('darwin'):
+        mac = work / 'manual'
+        manual = mac / '.local/bin/pi'
+        manual.parent.mkdir(parents=True)
+        manual.symlink_to(executable)
+        assert 'Keeping manually installed' in run(installer, mac)
+        assert manual.readlink() == executable and not download_log.exists()
 
     bad = work / "bad"
-    assert "FAILED" in run(fedora, bad, ok=False)
+    assert "FAILED" in run(installer, bad, ok=False)
     assert not (bad / ".local/bin/pi").exists()
     assert not list((bad / ".local/share/pi-native").iterdir())
 
-    home = work / "fedora"
+    home = work / platform
     link = home / ".local/bin/pi"
     dest = home / ".local/share/pi-native" / version
     run(good, home)
@@ -68,6 +73,10 @@ with tempfile.TemporaryDirectory() as work:
     assert (dest / ".release-sha256").read_text().strip() == checksum
     assert download_log.read_text().splitlines() == [url, url], "repeat install downloaded again"
     assert list(dest.parent.iterdir()) == [dest], "installer left staging files"
+
+    (dest / '.release-sha256').write_text('wrong digest\n')
+    assert 'unverified Pi install' in run(good, home, ok=False)
+    assert link.readlink() == dest / 'pi'
 
     link.unlink()
     link.write_text("unrelated executable\n")

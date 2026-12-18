@@ -854,7 +854,7 @@ check_bob_contract() {
   local hook=.chezmoiscripts/run_onchange_after_20-setup-neovim.sh.tmpl
   local mise_hook=run_onchange_after_10-install-mise-tools.sh.tmpl
   local bob_hook=${hook##*/}
-  local native_pi_hook=run_onchange_after_25-install-fedora-pi.sh.tmpl
+  local native_pi_hook=run_onchange_after_25-install-pi.sh.tmpl
   local pi_hook=run_onchange_after_30-setup-pi.sh.tmpl
   local old_hook="$PUBLIC_SOURCE/.chezmoiscripts/run_once_after_20-setup-neovim.sh.tmpl"
   local shell_config="$PUBLIC_SOURCE/dot_config/private_zsh/config/zz-bob.zsh"
@@ -868,7 +868,7 @@ check_bob_contract() {
 
   [[ -f "$PUBLIC_SOURCE/$hook" ]] || fail "missing Bob-managed Neovim hook"
   [[ -f "$PUBLIC_SOURCE/.chezmoiscripts/$mise_hook" ]] || fail "missing mise toolchain hook"
-  [[ -f "$PUBLIC_SOURCE/.chezmoiscripts/$native_pi_hook" ]] || fail "missing Fedora Pi install hook"
+  [[ -f "$PUBLIC_SOURCE/.chezmoiscripts/$native_pi_hook" ]] || fail "missing Pi install hook"
   [[ -f "$PUBLIC_SOURCE/.chezmoiscripts/$pi_hook" ]] || fail "missing Pi setup hook"
   [[ ! -e "$old_hook" ]] || fail "legacy Neovim installation hook remains"
   [[ -f "$shell_config" && -f "$bob_config" ]] || fail "missing Bob configuration"
@@ -2132,16 +2132,16 @@ PY
   check_git_config "$rendered" "$target"
 }
 
-check_fedora_pi_install_contract() {
-  local hook=.chezmoiscripts/run_onchange_after_25-install-fedora-pi.sh.tmpl
-  local darwin="$WORK/native-pi-darwin.sh"
-  local fedora="$WORK/native-pi-fedora.sh"
-  render_source_template darwin arm64 '' '' "$hook" "$darwin"
-  render_source_template linux amd64 fedora 44 "$hook" "$fedora"
-  bash -n "$darwin"
-  bash -n "$fedora"
-  python3 "$PUBLIC_SOURCE/tests/portability/test-fedora-pi-install.py" "$fedora" "$darwin"
-  printf 'ok: standalone Fedora Pi installer contract\n'
+check_pi_install_contract() {
+  local hook=.chezmoiscripts/run_onchange_after_25-install-pi.sh.tmpl
+  local script="$WORK/native-pi.sh" target os arch distro release asset
+  for target in 'linux amd64 fedora 44 linux-x64' 'darwin arm64 - - darwin-arm64' 'darwin amd64 - - darwin-x64'; do
+    read -r os arch distro release asset <<< "$target"
+    render_source_template "$os" "$arch" "${distro#-}" "${release#-}" "$hook" "$script"
+    bash -n "$script"
+    python3 "$PUBLIC_SOURCE/tests/portability/test-pi-install.py" "$script" "$asset"
+  done
+  printf 'ok: standalone Pi installer contract (Fedora x64, macOS arm64 and x64)\n'
 }
 
 check_workstation_readiness_contract() {
@@ -2176,7 +2176,7 @@ XDG_DATA_HOME="$WORK/data" \
 check_bootstrap_contract
 check_mise_contract
 check_bob_contract
-check_fedora_pi_install_contract
+check_pi_install_contract
 check_neovim_contract
 check_shell_contract
 python3 "$ROOT/tests/portability/test-zsh-bob-completion.py"
