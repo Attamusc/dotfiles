@@ -1,7 +1,9 @@
 anomalyco/tap/opencode-v2	opencode
+antigravity-cli	agy
 bat	bat
 bob	bob
 chezmoi	chezmoi
+claude-code	claude
 copilot-cli	copilot
 curl	curl
 datadog-labs/pack/pup	pup
@@ -19,8 +21,10 @@ jjui	jjui
 jq	jq
 just	just
 lazygit	lazygit
+lua	lua
 mise	mise
 mosh	mosh
+python@3.14	python3.14
 ripgrep	rg
 sheldon	sheldon
 starship	starship

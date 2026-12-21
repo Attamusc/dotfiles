@@ -21,6 +21,10 @@
 {{-   $ephemeral = true -}}
 {{- end -}}
 
+{{ if and (eq .chezmoi.os "darwin") (eq (includeTemplate "workstation-profile" .) "personal") -}}
+# Keep managed files out of group-write mode even under zsh's umask 002.
+umask = 0o022
+{{ end -}}
 [data]
   name = {{ $name | quote }}
   email = {{ $email | quote }}

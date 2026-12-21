@@ -330,7 +330,8 @@ check_package_manifests() {
   LC_ALL=C sort -u "$brew_formulae" >"$sorted"
   diff -u "$sorted" "$brew_formulae" >/dev/null || \
     fail "Brew formula entries must be sorted and unique"
-  [[ $(cat "$brew_casks") == copilot-cli ]] || fail "copilot-cli must be the only shared cask"
+  [[ $(<"$brew_casks") == $'antigravity-cli\nclaude-code\ncopilot-cli' ]] || \
+    fail "shared casks must be antigravity-cli, claude-code and copilot-cli"
   [[ $(awk '$1 == "tap" { print }' "$brew_manifest") == 'tap "anomalyco/tap"' ]] || \
     fail "the shared macOS manifest must tap only OpenCode"
   [[ $(<"$brew_work_manifest") == $'tap "datadog-labs/pack"\nbrew "datadog-labs/pack/pup"' ]] || \
@@ -373,9 +374,11 @@ zoxide
 zsh
 EOF
   cat >"$brew_commands" <<'EOF'
+agy
 bat
 bob
 chezmoi
+claude
 copilot
 curl
 delta
@@ -392,10 +395,12 @@ jjui
 jq
 just
 lazygit
+lua
 mise
 mosh
 opencode
 pup
+python3.14
 rg
 sheldon
 starship

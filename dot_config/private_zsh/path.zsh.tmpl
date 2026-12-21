@@ -8,6 +8,9 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 {{   else -}}
 eval "$(/usr/local/bin/brew shellenv)"
 {{   end -}}
+if [[ -d "$HOMEBREW_PREFIX/opt/python@3.14/libexec/bin" ]]; then
+  path=("$HOMEBREW_PREFIX/opt/python@3.14/libexec/bin" $path)
+fi
 {{ end -}}
 
 export USER_BIN=$HOME/.config/bin
