@@ -53,7 +53,8 @@ test("Atta roles preserve machine-configured providers, tools and native child b
     assert.match(text, /spawning: false\nauto-exit: true\nsystem-prompt: append/);
     assert.match(text, new RegExp(`model: github-copilot/${["judge", "prose-checker"].includes(role) ? "claude-opus-5\\.5" : "gpt-6\\.2-sol"}`));
     if (["judge", "prose-checker"].includes(role)) assert.match(text, /^tools: read$/m);
-    else assert.match(text, /^tools: read, bash, (?:edit, write, )?codemode, mcp__\*$/m);
+    else if (role === "maker") assert.match(text, /^tools: read, bash, edit, write, codemode, mcp__\*, lsp$/m);
+    else assert.match(text, /^tools: read, bash, codemode, mcp__\*, lsp$/m);
   }
 });
 
