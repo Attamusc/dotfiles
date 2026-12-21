@@ -1051,7 +1051,18 @@ EOF
     "$zsh_bin" -dfc 'source "$ZDOTDIR/.zshrc"; [[ $FIXTURE_STARSHIP == alias ]]' || \
     fail "macOS shell startup ignored the Starship alias from .localrc"
 
-  printf 'ok: fresh macOS zsh preserves SSH agent sockets and the localrc Starship alias\n'
+  local rex_dir="$home/Rex Beta.app/Contents/MacOS"
+  mkdir -p "$rex_dir"
+  touch "$rex_dir/rex" "$home/bin/rex"
+  chmod +x "$rex_dir/rex" "$home/bin/rex"
+  printf 'export PATH="$HOME/bin:/usr/bin:/bin"\n' >"$home/.config/zsh/base.zsh"
+  env -i HOME="$home" ZDOTDIR="$home" REX_BIN_DIR="$rex_dir" PATH="$rex_dir:/usr/bin:/bin" \
+    "$zsh_bin" -dfc '
+      source "$ZDOTDIR/.zshrc"
+      [[ $(command -v rex) == "$REX_BIN_DIR/rex" ]]
+    ' || fail "macOS shell startup lost the Rex server CLI after rebuilding PATH"
+
+  printf 'ok: fresh macOS zsh preserves Rex CLI priority, SSH agent sockets and the localrc Starship alias\n'
 }
 
 check_fedora_shell_startup() {

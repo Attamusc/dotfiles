@@ -35,3 +35,8 @@ if (( $+commands[starship] )); then
   eval "$(starship init zsh)"
 fi
 {{ end -}}
+
+# Restore the current Rex server's CLI after shell startup rebuilds PATH.
+if [[ ${REX_BIN_DIR:-} == /* && -x "$REX_BIN_DIR/rex" ]]; then
+  path=("$REX_BIN_DIR" ${path:#"$REX_BIN_DIR"})
+fi
