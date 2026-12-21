@@ -39,7 +39,7 @@ optional follow-up ideas do not make that outcome incomplete.
 
 ## Pi Goals
 
-The public Pi settings pin `git:github.com/Attamusc/pi-goals@5ed51343b2b7a43386c3d675e1208cdc4d449758`.
+The public Pi settings pin `git:github.com/Attamusc/pi-goals@cf2de4be2f3f22181fd612791ebeaa18066ad6c0`.
 Remove any direct Pi Goals entry from private `extensions` before switching.
 Don't add a second package or pass `-e`.
 
@@ -49,7 +49,7 @@ using your checkout directory, not its entry file:
 ```json
 {
   "packageSourceOverrides": {
-    "git:github.com/Attamusc/pi-goals@5ed51343b2b7a43386c3d675e1208cdc4d449758": "~/projects/github.com/attamusc/pi-goals"
+    "git:github.com/Attamusc/pi-goals@cf2de4be2f3f22181fd612791ebeaa18066ad6c0": "~/projects/github.com/attamusc/pi-goals"
   }
 }
 ```
