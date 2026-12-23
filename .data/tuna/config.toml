@@ -65,7 +65,7 @@ label = 'Apps'
                 actionIdentifier = 'tuna.common-actions/open'
                 behavior = 'run'
                 presentation = 'automatic'
-                subjectIdentifiers = [ 'path:/Applications/Obsidian.app' ]
+                subjectIdentifiers = [ 'path:/Applications/Grimoire.app' ]
                 type = 'savedCommand'
 
         [[comboMode.bindings.destination.bindings]]
@@ -548,24 +548,10 @@ label = 'Messaging'
 [[comboMode.bindings]]
 iconPath = 'diamond'
 key = 'o'
-label = 'Obsidian'
+label = 'Grimoire'
 
     [comboMode.bindings.destination]
     type = 'group'
-
-        [[comboMode.bindings.destination.bindings]]
-        key = 'd'
-        label = 'Daily'
-
-            [comboMode.bindings.destination.bindings.destination]
-            type = 'command'
-
-                [comboMode.bindings.destination.bindings.destination.command]
-                actionIdentifier = 'tuna.common-actions/open-url'
-                behavior = 'run'
-                presentation = 'automatic'
-                subjectIdentifiers = [ 'url:obsidian://daily' ]
-                type = 'savedCommand'
 
         [[comboMode.bindings.destination.bindings]]
         key = 'o'
@@ -578,7 +564,7 @@ label = 'Obsidian'
                 actionIdentifier = 'tuna.common-actions/open'
                 behavior = 'run'
                 presentation = 'automatic'
-                subjectIdentifiers = [ 'path:/Applications/Obsidian.app' ]
+                subjectIdentifiers = [ 'path:/Applications/Grimoire.app' ]
                 type = 'savedCommand'
 
 [[comboMode.bindings]]
