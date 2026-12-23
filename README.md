@@ -78,7 +78,9 @@ lifecycle:
 
 1. Install Homebrew when it is missing on macOS.
 2. Install native packages from `packages/Brewfile` or `packages/fedora.txt`.
-   Work Macs also use `packages/Brewfile.work`.
+   Work Macs also use `packages/Brewfile.work`. Personal Macs use
+   `packages/Brewfile.personal` alongside the shared manifest. Sign in to
+   Setapp to install CleanShot X separately.
 3. Configure Fedora's login shell and install TPM.
 4. Apply managed files.
 5. Install the mise-managed language toolchain and Spin.
