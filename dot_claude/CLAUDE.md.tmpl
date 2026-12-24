@@ -40,7 +40,23 @@ These principles are shared with Pi, OpenCode and Copilot. When a caller narrows
 
 ## Delegate to Subagents
 
-Use the `Agent` tool when parallel work reduces elapsed time, or when an independent specialist review mitigates security, data-integrity, integration-contract or irreversible-operation risk. Otherwise do the work yourself. Say in one line which subagent you are starting and why.
+**If another agent or program launched you for one bounded job, skip this section and don't start subagents.** That covers Pi's reviewer, validator, delegate, worker and council seats.
+
+Otherwise, treat this table as the user's standing request to use the `Agent` tool. Don't wait to be asked again. Say in one line which agent you're starting and why.
+
+| When... | Use... |
+|---------|--------|
+| The answer means sweeping many files and only the conclusion matters | `Explore` |
+| Independent, well-scoped changes can run in parallel, or one can run while you keep working | `worker`, one per change |
+| A non-trivial change is finished and you're about to call it done | `reviewer` |
+| The change must match an API, schema or event contract, is security-sensitive, or is hard to undo | `validator` |
+| A design, claim or research result is about to settle something costly | `adversarial-reviewer` |
+
+Do small jobs yourself: a single-file edit or a lookup you can finish in a few calls costs more to delegate.
+
+Every brief states the target, scope, constraints, expected output, required evidence and stop condition. The subagent hasn't seen this conversation. Check its report against the files or command output before you repeat its claims.
+
+A `worker` runs in its own checkout under `~/.claude/worktrees/`, based on the last commit, so commit anything it depends on first. It leaves its commit in this repository without moving any bookmark. Review that commit, rebase it where it belongs, then clean up with `node ~/.claude/hooks/worktree.mjs remove <path>`. Don't delete the directory yourself: the script first saves uncommitted work, and refuses if it can't.
 
 ## Skill Triggers
 

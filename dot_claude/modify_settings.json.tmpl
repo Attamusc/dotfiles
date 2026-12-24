@@ -1,36 +1,40 @@
 #!/usr/bin/env python3
-# Merge the command-safety hook into ~/.claude/settings.json without owning the
-# file: Claude Code and /config write other keys here. chezmoi passes the
-# current contents on stdin and writes back stdout. Any earlier copy of the hook
-# is replaced, so repeated applies leave exactly one; other keys keep their order.
+# Merge the managed hooks into ~/.claude/settings.json without owning the file:
+# Claude Code and /config write other keys here. chezmoi passes the current
+# contents on stdin and writes back stdout. Any earlier copy of a managed hook is
+# replaced, so repeated applies leave exactly one; other keys keep their order.
 import json
 import sys
 
-MARKER = "command-safety.mjs"
-GUARD = {
-    "matcher": "Bash",
-    "hooks": [
-        {
-            "type": "command",
-            "command": 'node --no-warnings "$HOME/.claude/hooks/command-safety.mjs"',
-        }
-    ],
-}
+
+def command(script):
+    return {
+        "type": "command",
+        "command": f'node --no-warnings "$HOME/.claude/hooks/{script}"',
+    }
+
+
+MANAGED = [
+    ("PreToolUse", "command-safety.mjs", {"matcher": "Bash"}),
+    ("WorktreeCreate", "worktree.mjs", {}),
+    ("WorktreeRemove", "worktree.mjs", {}),
+]
 
 raw = sys.stdin.read()
 settings = json.loads(raw) if raw.strip() else {}
 hooks = settings.setdefault("hooks", {})
-entries = []
-for entry in hooks.get("PreToolUse", []):
-    remaining = [
-        hook for hook in entry["hooks"]
-        if not (hook.get("type") == "command" and MARKER in hook.get("command", ""))
-    ]
-    if len(remaining) == len(entry["hooks"]):
-        entries.append(entry)
-    elif remaining:
-        entries.append({**entry, "hooks": remaining})
-hooks["PreToolUse"] = entries + [GUARD]
+for event, script, options in MANAGED:
+    entries = []
+    for entry in hooks.get(event, []):
+        remaining = [
+            hook for hook in entry["hooks"]
+            if not (hook.get("type") == "command" and script in hook.get("command", ""))
+        ]
+        if len(remaining) == len(entry["hooks"]):
+            entries.append(entry)
+        elif remaining:
+            entries.append({**entry, "hooks": remaining})
+    hooks[event] = entries + [{**options, "hooks": [command(script)]}]
 
 json.dump(settings, sys.stdout, indent=2)
 sys.stdout.write("\n")

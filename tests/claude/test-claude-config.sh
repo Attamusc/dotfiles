@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Contract tests for the Claude Code configuration: instructions extracted from
-# Pi's AGENTS.md, the settings merge, the command-safety hook and the skill
-# links. Everything renders into temporary homes; the real ~/.claude is untouched.
+# Pi's AGENTS.md, the subagents, the settings merge, the command-safety and
+# worktree hooks and the skill links. Everything renders into temporary homes; the real ~/.claude is untouched.
 
 set -euo pipefail
 
@@ -57,6 +57,33 @@ fi
 grep -qF 'Prose Discipline' "$WORK/mutated.err" || fail "missing-section error does not name the section"
 printf 'ok: CLAUDE.md fails loudly when a required section disappears\n'
 
+# --- subagents -------------------------------------------------------------
+agents_home="$WORK/agents-home"
+mkdir -p "$agents_home/.claude"
+chezmoi_in "$ROOT" "$agents_home" apply --exclude scripts "$agents_home/.claude/agents"
+for agent in worker reviewer validator adversarial-reviewer; do
+  file="$agents_home/.claude/agents/$agent.md"
+  [[ "$(head -n 1 "$file")" == '---' ]] || fail "$agent: frontmatter is not on the first line"
+  grep -qx "name: $agent" "$file" || fail "$agent: name does not match its file"
+  grep -q '^description: .' "$file" || fail "$agent: missing description"
+  ! grep -qF '{{' "$file" || fail "$agent: unrendered template directive"
+  grep -qF "\`$agent\`" "$rendered" || fail "CLAUDE.md does not say when to use $agent"
+done
+for agent in reviewer validator adversarial-reviewer; do
+  tools=$(sed -n 's/^tools: //p' "$agents_home/.claude/agents/$agent.md")
+  [[ -n "$tools" && ! "$tools" =~ (Edit|Write|Agent) ]] || fail "$agent: review tools are not read-only: $tools"
+done
+grep -qx 'isolation: worktree' "$agents_home/.claude/agents/worker.md" || fail "worker is not isolated"
+adversary="$agents_home/.claude/agents/adversarial-reviewer.md"
+grep -qF '## Verdict Scale (D3)' "$adversary" || fail "adversarial-reviewer lost Pi's method"
+for absent in 'codemode' '~/.pi/agent/reviews' 'thinking: high' 'claude-opus-5.5'; do
+  ! grep -qF -- "$absent" "$adversary" || fail "adversarial-reviewer carries Pi-only content: $absent"
+done
+for skill in $(sed -n 's/.*load `\(adversarial-[a-z-]*\)`.*/\1/p' "$adversary") adversarial-shepardize; do
+  [[ -f "$ROOT/dot_pi/agent/skills/$skill/SKILL.md" ]] || fail "adversarial-reviewer points at a missing procedure: $skill"
+done
+printf 'ok: subagents render, stay read-only where promised and match CLAUDE.md\n'
+
 # --- settings.json merge ---------------------------------------------------
 settings_home="$WORK/settings-home"
 mkdir -p "$settings_home/.claude"
@@ -104,10 +131,10 @@ cmp -s "$merged" "$WORK/merged-again.json" || fail "settings merge is not idempo
 
 empty_home="$WORK/empty-home"
 chezmoi_in "$ROOT" "$empty_home" apply --exclude scripts "$empty_home/.claude"
-jq -e '.hooks.PreToolUse | length == 1' "$empty_home/.claude/settings.json" >/dev/null ||
-  fail "settings merge did not create the hook in a fresh home"
-[[ -s "$empty_home/.claude/CLAUDE.md" && -f "$empty_home/.claude/hooks/command-safety.mjs" ]] ||
-  fail "fresh home is missing CLAUDE.md or the hook"
+jq -e '[.hooks.PreToolUse, .hooks.WorktreeCreate, .hooks.WorktreeRemove] | all(length == 1)' \
+  "$empty_home/.claude/settings.json" >/dev/null || fail "settings merge did not create the hooks in a fresh home"
+[[ -s "$empty_home/.claude/CLAUDE.md" && -f "$empty_home/.claude/hooks/command-safety.mjs" &&
+  -f "$empty_home/.claude/hooks/worktree.mjs" ]] || fail "fresh home is missing CLAUDE.md or a hook"
 printf 'ok: settings.json merge keeps user keys and is idempotent\n'
 
 # --- command-safety hook ---------------------------------------------------
@@ -140,6 +167,96 @@ expect_hook deny 'jj abandon' sub-1
 expect_hook deny 'find / -name x' sub-1
 expect_hook allow 'find / -name x'
 printf 'ok: command-safety hook maps Pi policy to ask/deny\n'
+
+# --- worktree hook ---------------------------------------------------------
+# jj and git read identity and settings from the environment, not the real home.
+tree_home=$(cd -P -- "$WORK" && pwd -P)/tree-home
+mkdir -p "$tree_home"
+export JJ_CONFIG="$WORK/jj.toml" GIT_CONFIG_GLOBAL="$WORK/gitconfig" GIT_CONFIG_NOSYSTEM=1
+printf '[user]\nname = "Test"\nemail = "test@example.invalid"\n' >"$JJ_CONFIG"
+printf '[user]\nname = Test\nemail = test@example.invalid\n' >"$GIT_CONFIG_GLOBAL"
+worktree_create() {
+  jq -cn --arg cwd "$1" --arg name "$2" '{hook_event_name: "WorktreeCreate", cwd: $cwd, name: $name}' |
+    HOME="$tree_home" node "$ROOT/dot_claude/hooks/worktree.mjs" 2>"$WORK/tree.err"
+}
+worktree_remove() {
+  jq -cn --arg path "$1" '{hook_event_name: "WorktreeRemove", cwd: "/", worktree_path: $path}' |
+    HOME="$tree_home" node "$ROOT/dot_claude/hooks/worktree.mjs" 2>"$WORK/tree.err"
+}
+jj_quiet() { jj --quiet --no-pager "$@"; }
+jj_descriptions() { jj_quiet --ignore-working-copy -R "$1" log --no-graph -r 'all()' -T 'description.first_line() ++ "\n"'; }
+
+jj_repo="$tree_home/jj-repo"
+jj_quiet git init --colocate "$jj_repo"
+mkdir "$jj_repo/sub"
+echo base >"$jj_repo/sub/file"
+(cd "$jj_repo" && jj_quiet commit -m base && echo wip >wip)
+for i in 1 2 3 4; do worktree_create "$jj_repo/sub" "agent-$i" >"$WORK/tree-$i" & done
+wait
+for i in 1 2 3 4; do
+  [[ -f "$(cat "$WORK/tree-$i")/sub/file" ]] || fail "parallel jj workspace agent-$i was not created"
+done
+tree=$(cat "$WORK/tree-1")
+[[ "$tree" == "$tree_home/.claude/worktrees/"*/agent-1 ]] || fail "jj workspace is in the wrong place: $tree"
+[[ ! -e "$tree/wip" ]] || fail "jj workspace includes the main checkout's uncommitted work"
+[[ "$(cd "$tree" && jj_quiet root)" == "$tree" ]] || fail "jj in the workspace resolves to another checkout"
+[[ "$(worktree_create "$jj_repo" agent-1)" == "$tree" ]] || fail "existing jj workspace was not reused"
+
+(cd "$tree" && echo done >result && jj_quiet commit -m 'agent work' && echo loose >uncommitted)
+[[ -f "$jj_repo/wip" && ! -e "$jj_repo/result" ]] || fail "agent work leaked into the main checkout"
+worktree_remove "$tree" || fail "jj workspace removal failed: $(cat "$WORK/tree.err")"
+[[ ! -e "$tree" ]] || fail "removed jj workspace is still on disk"
+! grep -q '^agent-1:' <<<"$(jj_quiet -R "$jj_repo" workspace list)" || fail "removed jj workspace is still registered"
+grep -qx 'agent work' <<<"$(jj_descriptions "$jj_repo")" ||
+  fail "removal dropped the agent's commit: $(jj_descriptions "$jj_repo")"
+[[ -n "$(jj_quiet -R "$jj_repo" log --no-graph -r 'files(root:"uncommitted")' -T 'change_id')" ]] ||
+  fail "removal dropped the agent's uncommitted work"
+
+tree=$(cat "$WORK/tree-2")
+head -c 2000000 /dev/zero >"$tree/oversized"
+! worktree_remove "$tree" || fail "removed a workspace holding a file jj refused to snapshot"
+[[ -f "$tree/oversized" ]] || fail "oversized file was deleted"
+
+tree=$(cat "$WORK/tree-3")
+git init -q "$tree/nested"
+echo base >"$tree/nested/file"
+git -C "$tree/nested" add file
+git -C "$tree/nested" commit -qm base
+! worktree_remove "$tree" || fail "removed a workspace holding a nested repository"
+[[ -f "$tree/nested/file" ]] || fail "nested repository was deleted"
+
+tree=$(cat "$WORK/tree-4")
+echo loose >"$tree/manual"
+HOME="$tree_home" node "$ROOT/dot_claude/hooks/worktree.mjs" remove "$tree" || fail "manual removal failed"
+[[ ! -e "$tree" ]] || fail "manually removed workspace is still on disk"
+[[ -n "$(jj_quiet -R "$jj_repo" log --no-graph -r 'files(root:"manual")' -T 'change_id')" ]] ||
+  fail "manual removal dropped uncommitted work"
+
+printf '[snapshot]\nauto-track = "none()"\n' >>"$JJ_CONFIG"
+tree=$(worktree_create "$jj_repo" agent-5)
+echo loose >"$tree/untracked"
+! worktree_remove "$tree" || fail "removed a workspace holding files jj does not track"
+[[ -f "$tree/untracked" ]] || fail "untracked file was deleted"
+
+git_repo="$tree_home/git-repo"
+git init -q "$git_repo"
+echo base >"$git_repo/file"
+git -C "$git_repo" add file
+git -C "$git_repo" commit -qm base
+tree=$(worktree_create "$git_repo" feature/one) || fail "git worktree creation failed: $(cat "$WORK/tree.err")"
+[[ "$(git -C "$tree" branch --show-current)" == worktree-feature-one ]] || fail "git worktree has the wrong branch"
+[[ "$(worktree_create "$git_repo" feature/one)" == "$tree" ]] || fail "existing git worktree was not reused"
+echo dirty >"$tree/dirty"
+! worktree_remove "$tree" || fail "removed a git worktree with uncommitted work"
+rm -- "$tree/dirty"
+worktree_remove "$tree" || fail "clean git worktree removal failed: $(cat "$WORK/tree.err")"
+[[ ! -e "$tree" ]] || fail "removed git worktree is still on disk"
+
+! worktree_remove "$jj_repo" || fail "hook removed a directory it does not own"
+[[ -d "$jj_repo" ]] || fail "main checkout was deleted"
+mkdir "$tree_home/plain"
+! worktree_create "$tree_home/plain" x >/dev/null || fail "hook accepted a directory outside any repository"
+printf 'ok: worktree hook isolates jj and git agents and keeps their work\n'
 
 # --- skill links -----------------------------------------------------------
 link_home="$WORK/link-home"
