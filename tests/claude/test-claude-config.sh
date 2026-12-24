@@ -163,13 +163,16 @@ jq -e '[.hooks.PreToolUse, .hooks.WorktreeCreate, .hooks.WorktreeRemove] | all(l
 printf 'ok: settings.json merge keeps user keys and is idempotent\n'
 
 # --- command-safety hook ---------------------------------------------------
+# Run the command settings.json registers, against the hook deployed beside it.
+safety_command=$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$empty_home/.claude/settings.json")
 hook() {
   local command=$1 agent=$2
   jq -cn --arg command "$command" --arg agent "$agent" --arg cwd "$WORK" \
     '{tool_name: "Bash", tool_input: {command: $command}, cwd: $cwd}
      + (if $agent == "" then {} else {agent_id: $agent} end)' |
-    COMMAND_SAFETY_POLICY="$ROOT/dot_pi/agent/extensions/command-safety/policy.ts" \
-      node --no-warnings "$ROOT/dot_claude/hooks/command-safety.mjs" >"$WORK/hook.out"
+    HOME="$empty_home" PATH="${hook_path-$PATH}" \
+      COMMAND_SAFETY_POLICY="${hook_policy-$ROOT/dot_pi/agent/extensions/command-safety/policy.ts}" \
+      /bin/sh -c "$safety_command" >"$WORK/hook.out" 2>"$WORK/hook.err"
   if [[ -s "$WORK/hook.out" ]]; then
     jq -r '.hookSpecificOutput.permissionDecision' "$WORK/hook.out"
   else
@@ -192,6 +195,13 @@ expect_hook deny 'jj abandon' sub-1
 expect_hook deny 'find / -name x' sub-1
 expect_hook allow 'find / -name x'
 printf 'ok: command-safety hook maps Pi policy to ask/deny\n'
+
+hook_policy="$WORK/missing-policy.ts" expect_hook ask 'ls -la'
+hook_path="$WORK/no-node" expect_hook ask 'ls -la'
+mv "$empty_home/.claude/hooks/command-safety.mjs" "$WORK/"
+expect_hook ask 'ls -la'
+mv "$WORK/command-safety.mjs" "$empty_home/.claude/hooks/"
+printf 'ok: a command-safety hook that cannot run asks instead of allowing\n'
 
 # --- worktree hook ---------------------------------------------------------
 # jj and git read identity and settings from the environment, not the real home.

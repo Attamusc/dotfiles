@@ -4,26 +4,36 @@
 # contents on stdin and writes back stdout. Any earlier copy of a managed hook is
 # replaced, so repeated applies leave exactly one; other keys keep their order.
 import json
+import shlex
 import sys
 
 
-def command(script):
-    return {
-        "type": "command",
-        "command": f'node --no-warnings "$HOME/.claude/hooks/{script}"',
-    }
+def node(script):
+    return f'node --no-warnings "$HOME/.claude/hooks/{script}"'
+
+
+# Claude Code runs the command when a PreToolUse hook fails. Ask instead, from
+# the shell, so that a missing Node, script or policy is covered too.
+UNCHECKED = json.dumps({
+    "hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "ask",
+        "permissionDecisionReason": "command-safety: the hook failed, so this command was not checked. "
+        "It needs the mise-managed Node and ~/.pi/agent/extensions/command-safety/policy.ts.",
+    },
+})
 
 
 MANAGED = [
-    ("PreToolUse", "command-safety.mjs", {"matcher": "Bash"}),
-    ("WorktreeCreate", "worktree.mjs", {}),
-    ("WorktreeRemove", "worktree.mjs", {}),
+    ("PreToolUse", "command-safety.mjs", f" || echo {shlex.quote(UNCHECKED)}", {"matcher": "Bash"}),
+    ("WorktreeCreate", "worktree.mjs", "", {}),
+    ("WorktreeRemove", "worktree.mjs", "", {}),
 ]
 
 raw = sys.stdin.read()
 settings = json.loads(raw) if raw.strip() else {}
 hooks = settings.setdefault("hooks", {})
-for event, script, options in MANAGED:
+for event, script, fallback, options in MANAGED:
     entries = []
     for entry in hooks.get(event, []):
         remaining = [
@@ -34,7 +44,9 @@ for event, script, options in MANAGED:
             entries.append(entry)
         elif remaining:
             entries.append({**entry, "hooks": remaining})
-    hooks[event] = entries + [{**options, "hooks": [command(script)]}]
+    hooks[event] = entries + [
+        {**options, "hooks": [{"type": "command", "command": node(script) + fallback}]}
+    ]
 
 json.dump(settings, sys.stdout, indent=2)
 sys.stdout.write("\n")
