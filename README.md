@@ -210,6 +210,18 @@ notebook guidance](dot_agents/skills/dd-pup/UPSTREAM.md) for commands and scoped
 OAuth setup. Credentials remain in Pup's secure machine-local storage. Personal
 Macs and Fedora do not install Pup or its skills and config.
 
+### Claude Code language servers
+
+`dot_claude/skills/language-servers` is a Claude Code plugin that gives it diagnostics
+and code navigation for Go, Rust, TypeScript, JavaScript and Python. Claude Code loads
+it from `~/.claude/skills/` without a marketplace install.
+
+The `18-install-claude-language-servers` hook installs the pinned servers into
+`~/.local/share/claude-lsp/`, separate from Pi's runtimes below. It also adds the
+`rust-analyzer` and `rust-src` components to the mise-managed Rust toolchain. A project
+pinned to another toolchain still gets diagnostics, but navigating into the standard
+library needs `rustup component add rust-src` for that toolchain.
+
 ### Optional native LSP setup through chezmoi
 
 Native runtime setup is defined here, not by edits to generated home files:

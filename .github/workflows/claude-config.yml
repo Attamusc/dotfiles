@@ -1,0 +1,49 @@
+{
+  "name": "Claude configuration",
+  "on": {
+    "pull_request": {},
+    "push": {
+      "branches": ["main"]
+    },
+    "workflow_dispatch": {}
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "concurrency": {
+    "group": "claude-config-${{ github.ref }}",
+    "cancel-in-progress": true
+  },
+  "jobs": {
+    "check": {
+      "name": "Test Claude configuration",
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 5,
+      "steps": [
+        {
+          "name": "Check out repository",
+          "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+        },
+        {
+          "name": "Set up the Node version mise pins",
+          "uses": "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+          "with": {
+            "node-version": "26.13.1"
+          }
+        },
+        {
+          "name": "Install test dependencies",
+          "env": {
+            "JJ_VERSION": "0.47.1",
+            "JJ_SHA256": "d4b657f622ee50929c8916466dfa3d6a6c17a0a32b50e7b2c793707ec9ebcad7"
+          },
+          "run": "set -euo pipefail\nsh -c \"$(curl -fsLS https://get.chezmoi.io)\" -- -b \"$HOME/.local/bin\"\narchive=\"$RUNNER_TEMP/jj.tar.gz\"\ncurl -fsSL -o \"$archive\" \"https://github.com/jj-vcs/jj/releases/download/v$JJ_VERSION/jj-v$JJ_VERSION-x86_64-unknown-linux-musl.tar.gz\"\necho \"$JJ_SHA256  $archive\" | sha256sum --check\ntar -xzf \"$archive\" -C \"$HOME/.local/bin\" ./jj\necho \"$HOME/.local/bin\" >>\"$GITHUB_PATH\""
+        },
+        {
+          "name": "Run Claude configuration tests",
+          "run": "tests/claude/test-claude-config.sh"
+        }
+      ]
+    }
+  }
+}

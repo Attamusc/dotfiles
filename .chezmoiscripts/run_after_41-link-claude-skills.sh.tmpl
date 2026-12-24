@@ -1,0 +1,76 @@
+{{ if ne .chezmoi.os "windows" -}}
+#!/bin/bash
+# Expose the shared skills to Claude Code, which reads ~/.claude/skills only.
+# Runs after 40 so private overlays linked into ~/.agents/skills come along.
+# Owns only symlinks that point into the source skill directories; anything
+# else in ~/.claude/skills (claude.ai's synced/, hand-made skills) is left alone.
+
+source /tmp/chezmoi-utils.sh
+
+printf "${green}[04 - Claude Skills] ${reset}"
+
+set -euo pipefail
+
+CLAUDE_SKILLS="$HOME/.claude/skills"
+SHARED_SKILLS="$HOME/.agents/skills"
+PI_SKILLS="$HOME/.pi/agent/skills"
+# Pi-only skills that use no Pi-specific tooling.
+PI_SKILLS_FOR_CLAUDE=(commit)
+
+owned_target() {
+  case "$1" in
+    "$SHARED_SKILLS"/*|"$PI_SKILLS"/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+mkdir -p "$CLAUDE_SKILLS"
+linked=0
+pruned=0
+
+link_skill() {
+  local source_dir=${1%/}
+  local name target current
+  name=$(basename -- "$source_dir")
+  target="$CLAUDE_SKILLS/$name"
+
+  [[ -f "$source_dir/SKILL.md" ]] || return 0
+
+  if [[ -L "$target" ]]; then
+    current=$(readlink -- "$target")
+    [[ "$current" == "$source_dir" ]] && return 0
+    if ! owned_target "$current"; then
+      printf '\n  skipped %s: already links to %s' "$name" "$current"
+      return 0
+    fi
+  elif [[ -e "$target" ]]; then
+    printf '\n  skipped %s: a non-symlink entry already exists' "$name"
+    return 0
+  fi
+
+  ln -sfn -- "$source_dir" "$target"
+  linked=$((linked + 1))
+}
+
+for skill_dir in "$SHARED_SKILLS"/*/; do
+  [[ -d "$skill_dir" ]] && link_skill "$skill_dir"
+done
+for name in "${PI_SKILLS_FOR_CLAUDE[@]}"; do
+  [[ -d "$PI_SKILLS/$name" ]] && link_skill "$PI_SKILLS/$name"
+done
+
+for entry in "$CLAUDE_SKILLS"/*; do
+  [[ -L "$entry" ]] || continue
+  owned_target "$(readlink -- "$entry")" || continue
+  if [[ ! -e "$entry" ]]; then
+    rm -- "$entry"
+    pruned=$((pruned + 1))
+  fi
+done
+
+if [[ $linked -eq 0 && $pruned -eq 0 ]]; then
+  echo "Claude skills already linked"
+else
+  printf '\nLinked %d, pruned %d Claude skill(s)\n' "$linked" "$pruned"
+fi
+{{- end }}

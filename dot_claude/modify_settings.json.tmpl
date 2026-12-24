@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+# Merge the managed hooks into ~/.claude/settings.json without owning the file:
+# Claude Code and /config write other keys here. chezmoi passes the current
+# contents on stdin and writes back stdout. Any earlier copy of a managed hook is
+# replaced, so repeated applies leave exactly one; other keys keep their order.
+import json
+import shlex
+import sys
+
+
+def node(script):
+    return f'node --no-warnings "$HOME/.claude/hooks/{script}"'
+
+
+# Claude Code runs the command when a PreToolUse hook fails. Ask instead, from
+# the shell, so that a missing Node, script or policy is covered too.
+UNCHECKED = json.dumps({
+    "hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "ask",
+        "permissionDecisionReason": "command-safety: the hook failed, so this command was not checked. "
+        "It needs the mise-managed Node and ~/.pi/agent/extensions/command-safety/policy.ts.",
+    },
+})
+
+
+MANAGED = [
+    ("PreToolUse", "command-safety.mjs", f" || echo {shlex.quote(UNCHECKED)}", {"matcher": "Bash"}),
+    ("WorktreeCreate", "worktree.mjs", "", {}),
+    ("WorktreeRemove", "worktree.mjs", "", {}),
+]
+
+raw = sys.stdin.read()
+settings = json.loads(raw) if raw.strip() else {}
+hooks = settings.setdefault("hooks", {})
+for event, script, fallback, options in MANAGED:
+    entries = []
+    for entry in hooks.get(event, []):
+        remaining = [
+            hook for hook in entry["hooks"]
+            if not (hook.get("type") == "command" and script in hook.get("command", ""))
+        ]
+        if len(remaining) == len(entry["hooks"]):
+            entries.append(entry)
+        elif remaining:
+            entries.append({**entry, "hooks": remaining})
+    hooks[event] = entries + [
+        {**options, "hooks": [{"type": "command", "command": node(script) + fallback}]}
+    ]
+
+json.dump(settings, sys.stdout, indent=2)
+sys.stdout.write("\n")

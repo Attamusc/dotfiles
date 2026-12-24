@@ -1,0 +1,79 @@
+{{- /*
+  Claude Code's user-level instructions.
+
+  The working principles and skill triggers are lifted from Pi's AGENTS.md at
+  apply time so there is one source. Sections that describe Pi's runtime (its
+  persona, Herdr, subagent tooling, MCP, skills layout) stay out. A renamed or
+  removed heading fails the apply instead of silently dropping guidance.
+*/ -}}
+{{- $pi := include "dot_pi/agent/AGENTS.md" -}}
+{{- $sections := list
+      "Proactive Mindset"
+      "Professional Objectivity"
+      "Prose Discipline"
+      "Keep It Simple"
+      "Think Forward"
+      "Respect Project Convention Files"
+      "Read Before You Edit"
+      "Try Before Asking"
+      "Test As You Build"
+      "Verify Before Claiming Done"
+      "Investigate Before Fixing" -}}
+{{- $claudePiSkills := list "commit" -}}
+{{- $chunks := splitList "\n### " $pi -}}
+{{- $sharedSkills := joinPath .chezmoi.sourceDir "dot_agents/skills" -}}
+# Working agreement
+
+These principles are shared with Pi, OpenCode and Copilot. When a caller narrows your scope or tools (for example, a Pi reviewer seat that allows only Read, Glob and Grep), the caller's instructions win over this file.
+
+## Core Principles
+{{- range $name := $sections }}
+{{- $found := "" }}
+{{- range $chunks }}
+{{- if hasPrefix (printf "%s\n" $name) . }}{{ $found = . }}{{ end }}
+{{- end }}
+{{- if not $found }}{{ fail (printf "dot_claude/CLAUDE.md.tmpl: section %q not found in dot_pi/agent/AGENTS.md" $name) }}{{ end }}
+{{- $body := regexReplaceAll "\\n+-{3,}\\s*$" (index (splitList "\n## " $found) 0) "" | trim }}
+
+### {{ $body }}
+{{- end }}
+
+## Delegate to Subagents
+
+**If another agent or program launched you for one bounded job, skip this section and don't start subagents.** That covers Pi's reviewer, validator, delegate, worker and council seats.
+
+Otherwise, treat this table as the user's standing request to use the `Agent` tool. Don't wait to be asked again. Say in one line which agent you're starting and why.
+
+| When... | Use... |
+|---------|--------|
+| The answer means sweeping many files and only the conclusion matters | `Explore` |
+| Independent, well-scoped changes can run in parallel, or one can run while you keep working | `worker`, one per change |
+| A non-trivial change is finished and you're about to call it done | `reviewer` |
+| The change must match an API, schema or event contract, is security-sensitive, or is hard to undo | `validator` |
+| A design, claim or research result is about to settle something costly | `adversarial-reviewer` |
+
+Do small jobs yourself: a single-file edit or a lookup you can finish in a few calls costs more to delegate.
+
+Every brief states the target, scope, constraints, expected output, required evidence and stop condition. The subagent hasn't seen this conversation. Check its report against the files or command output before you repeat its claims.
+
+A `worker` runs in its own checkout under `~/.claude/worktrees/`, based on the last commit, so commit anything it depends on first. It leaves its commit in this repository without moving any bookmark. Review that commit, rebase it where it belongs, then clean up with `node ~/.claude/hooks/worktree.mjs remove <path>`. Don't delete the directory yourself: the script first saves uncommitted work, and refuses if it can't.
+
+## Skill Triggers
+
+Skills provide specialized instructions for specific tasks. Load them when the context matches.
+{{ range $chunks }}
+{{- if hasPrefix "Skill Triggers\n" . }}
+{{- range splitList "\n" . }}
+{{- if or (hasPrefix "| When" .) (hasPrefix "|---" .) }}
+{{ . }}
+{{- else if hasPrefix "| " . }}
+{{- $skill := regexFind "`[a-z0-9-]+`" (last (initial (splitList "|" .))) | trimAll "`" }}
+{{- if and $skill (or (has $skill $claudePiSkills) (stat (joinPath $sharedSkills $skill))) }}
+{{ . }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+Use the `commit` skill for every commit. For prose going out under the user's name, `write-like-me` sets the target voice and `avoid-ai-writing` supplies the audit checklist; where they disagree, `write-like-me` wins.

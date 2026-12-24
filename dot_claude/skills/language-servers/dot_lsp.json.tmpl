@@ -1,0 +1,35 @@
+{{- /*
+  Absolute paths, not names on PATH: a bare rust-analyzer resolves to rustup's
+  proxy, which loops through mise's shim when a toolchain lacks the component.
+  run_onchange_after_18-install-claude-language-servers installs these.
+*/ -}}
+{{- $root := joinPath .chezmoi.homeDir ".local/share/claude-lsp" -}}
+{
+  "gopls": {
+    "command": {{ joinPath $root "bin/gopls" | toJson }},
+    "extensionToLanguage": { ".go": "go" }
+  },
+  "rust-analyzer": {
+    "command": {{ joinPath $root "bin/rust-analyzer" | toJson }},
+    "extensionToLanguage": { ".rs": "rust" }
+  },
+  "typescript": {
+    "command": {{ joinPath $root "node_modules/.bin/typescript-language-server" | toJson }},
+    "args": ["--stdio"],
+    "extensionToLanguage": {
+      ".ts": "typescript",
+      ".tsx": "typescriptreact",
+      ".mts": "typescript",
+      ".cts": "typescript",
+      ".js": "javascript",
+      ".jsx": "javascriptreact",
+      ".mjs": "javascript",
+      ".cjs": "javascript"
+    }
+  },
+  "pyright": {
+    "command": {{ joinPath $root "node_modules/.bin/pyright-langserver" | toJson }},
+    "args": ["--stdio"],
+    "extensionToLanguage": { ".py": "python", ".pyi": "python" }
+  }
+}
