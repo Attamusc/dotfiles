@@ -1,0 +1,10 @@
+{
+  "name": "claude-lsp",
+  "description": "Language servers for Claude Code's language-servers plugin",
+  "private": true,
+  "dependencies": {
+    "pyright": "1.1.414",
+    "typescript": "6.0.3",
+    "typescript-language-server": "6.1.0"
+  }
+}

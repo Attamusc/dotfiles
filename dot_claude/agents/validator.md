@@ -1,7 +1,7 @@
 ---
 name: validator
 description: Read-only check that an implementation matches its declared source of truth, such as an API or database schema, event format or acceptance criteria. Use when a change integrates with a contract, is security-sensitive or is hard to undo. Give it the contract location and the criteria.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, LSP, Bash
 model: opus
 effort: high
 skills:

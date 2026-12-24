@@ -72,6 +72,7 @@ done
 for agent in reviewer validator adversarial-reviewer; do
   tools=$(sed -n 's/^tools: //p' "$agents_home/.claude/agents/$agent.md")
   [[ -n "$tools" && ! "$tools" =~ (Edit|Write|Agent) ]] || fail "$agent: review tools are not read-only: $tools"
+  [[ "$tools" == *LSP* ]] || fail "$agent: cannot use the language servers"
 done
 grep -qx 'isolation: worktree' "$agents_home/.claude/agents/worker.md" || fail "worker is not isolated"
 adversary="$agents_home/.claude/agents/adversarial-reviewer.md"
@@ -83,6 +84,30 @@ for skill in $(sed -n 's/.*load `\(adversarial-[a-z-]*\)`.*/\1/p' "$adversary") 
   [[ -f "$ROOT/dot_pi/agent/skills/$skill/SKILL.md" ]] || fail "adversarial-reviewer points at a missing procedure: $skill"
 done
 printf 'ok: subagents render, stay read-only where promised and match CLAUDE.md\n'
+
+# --- language servers ------------------------------------------------------
+lsp_home="$WORK/lsp-home"
+mkdir -p "$lsp_home/.claude" "$lsp_home/.local/share"
+chezmoi_in "$ROOT" "$lsp_home" apply --exclude scripts "$lsp_home/.claude/skills" "$lsp_home/.local/share/claude-lsp"
+plugin="$lsp_home/.claude/skills/language-servers"
+lsp_root="$lsp_home/.local/share/claude-lsp"
+jq -e '.name == "language-servers"' "$plugin/.claude-plugin/plugin.json" >/dev/null || fail "language server plugin manifest is wrong"
+jq -e '[.[].extensionToLanguage | keys[]] | length == (unique | length)' "$plugin/.lsp.json" >/dev/null ||
+  fail "two language servers claim the same extension"
+installer="$ROOT/.chezmoiscripts/run_onchange_after_18-install-claude-language-servers.sh.tmpl"
+while IFS= read -r command; do
+  case "$command" in
+    "$lsp_root/bin/"*)
+      grep -qF "\$root/bin/${command##*/}\"" "$installer" || fail "installer never verifies ${command##*/}" ;;
+    "$lsp_root/node_modules/.bin/"*)
+      jq -e --arg bin "${command##*/}" '[.packages[].bin // {} | keys[]] | index($bin) != null' \
+        "$lsp_root/package-lock.json" >/dev/null || fail "no pinned npm package provides ${command##*/}" ;;
+    *) fail "language server is not run from the managed directory: $command" ;;
+  esac
+done < <(jq -r '.[].command' "$plugin/.lsp.json")
+jq -e --slurpfile manifest "$lsp_root/package.json" '.packages[""].dependencies == $manifest[0].dependencies' \
+  "$lsp_root/package-lock.json" >/dev/null || fail "language server lockfile does not match package.json"
+printf 'ok: language servers run only from the pinned install directory\n'
 
 # --- settings.json merge ---------------------------------------------------
 settings_home="$WORK/settings-home"

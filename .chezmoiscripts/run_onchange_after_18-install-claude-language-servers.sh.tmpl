@@ -1,0 +1,47 @@
+#!/bin/bash
+set -euo pipefail
+# npm servers: {{ include "dot_local/share/claude-lsp/package-lock.json" | sha256sum }}
+# Rust and Go toolchains: {{ includeTemplate "dot_config/mise/config.toml.tmpl" . | sha256sum }}
+gopls_version=v0.25.0
+{{ if eq .chezmoi.os "darwin" -}}
+if [ -x /opt/homebrew/bin/brew ]; then
+  brew=/opt/homebrew/bin/brew
+elif [ -x /usr/local/bin/brew ]; then
+  brew=/usr/local/bin/brew
+else
+  echo "Homebrew is required to resolve its mise installation." >&2
+  exit 1
+fi
+mise_prefix=$("$brew" --prefix mise)
+mise_bin="$mise_prefix/bin/mise"
+{{ else if and (eq .chezmoi.os "linux") (eq .chezmoi.osRelease.id "fedora") (eq .chezmoi.osRelease.versionID "44") -}}
+mise_bin="$HOME/.local/bin/mise"
+{{ else -}}
+echo "Unsupported platform reached Claude language server setup." >&2
+exit 1
+{{ end -}}
+# after-10 installs tools but cannot activate PATH for this separate hook.
+cd "$HOME"
+unset MISE_GLOBAL_CONFIG_FILE
+export MISE_CONFIG_DIR="$HOME/.config/mise"
+export MISE_UPGRADE_AUTO_PRUNE=false
+[[ -x "$mise_bin" && -f "$HOME/.config/mise/config.toml" ]] || {
+  echo "mise must install the toolchains before Claude language server setup." >&2
+  exit 1
+}
+
+# Claude Code's language-servers plugin runs these by absolute path.
+root="$HOME/.local/share/claude-lsp"
+mkdir -p "$root/bin"
+"$mise_bin" exec -- npm ci --prefix "$root" --ignore-scripts --no-audit --no-fund
+GOBIN="$root/bin" "$mise_bin" exec -- go install "golang.org/x/tools/gopls@$gopls_version"
+
+# Link the toolchain's own binary. rustup's proxy would pick one per project and
+# loop through mise's shim wherever that toolchain lacks the component.
+"$mise_bin" exec -- rustup component add rust-analyzer rust-src
+ln -sfn "$("$mise_bin" exec -- rustup which rust-analyzer)" "$root/bin/rust-analyzer"
+
+"$root/bin/gopls" version
+"$root/bin/rust-analyzer" --version
+"$mise_bin" exec -- "$root/node_modules/.bin/typescript-language-server" --version
+"$mise_bin" exec -- "$root/node_modules/.bin/pyright" --version

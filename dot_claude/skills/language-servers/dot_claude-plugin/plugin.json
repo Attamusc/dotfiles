@@ -1,0 +1,5 @@
+{
+  "name": "language-servers",
+  "description": "Diagnostics and code navigation for Go, Rust, TypeScript, JavaScript and Python",
+  "version": "1.0.0"
+}
