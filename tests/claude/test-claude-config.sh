@@ -217,6 +217,39 @@ actual=$(jq -n '{model: {display_name: "Haiku"}, context_window: {used_percentag
 [[ "$actual" == 'Haiku' ]] || fail "status line without limits shows: $actual"
 printf 'ok: status line shows remaining limits and tolerates missing ones\n'
 
+# --- shared todos ----------------------------------------------------------
+# The task package is private, so a stub stands in and prints how it was started.
+todo_home="$WORK/todo-home"
+mkdir -p "$todo_home/.claude/skills" "$todo_home/.pi/agent/extensions"
+chezmoi_in "$ROOT" "$todo_home" apply --exclude scripts "$todo_home/.claude/skills/shared-todos" "$todo_home/.pi/agent/extensions/todos"
+pin="$todo_home/.pi/agent/extensions/todos/package-pin.json"
+package="$todo_home/.local/share/pi-agent-tasks/$(jq -r .sha256 "$pin")"
+mkdir -p "$package/node_modules/@attamusc/agent-tasks" "$WORK/todo-repo/.git" "$WORK/todo-repo/sub"
+cp "$pin" "$package/.installed-release.json"
+jq '{name: "@attamusc/agent-tasks", version, private: true}' "$pin" >"$package/node_modules/@attamusc/agent-tasks/package.json"
+printf 'import { mkdir } from "node:fs/promises";\nexport const initializeStore = (root) => mkdir(root, { recursive: true });\n' >"$package/core.mjs"
+printf 'export const startTaskMcpServer = (options) => console.log(JSON.stringify(options));\n' >"$package/mcp.mjs"
+todo_plugin="$todo_home/.claude/skills/shared-todos"
+todo_server() {
+  HOME="$todo_home" CLAUDE_CODE_SESSION_ID=abc TODO_SCOPE_CWD="$WORK/todo-repo/sub" PI_TODO_PATH="$1" \
+    node --no-warnings "$todo_plugin/server.mjs"
+}
+started=$(todo_server '')
+expected=$(HOME="$todo_home" node --no-warnings --input-type=module -e '
+  const [scope, cwd] = process.argv.slice(1);
+  const { scopedTodosDir } = await import(scope);
+  console.log(scopedTodosDir(cwd, `${process.env.HOME}/.pi/history`));' \
+  "$todo_home/.pi/agent/extensions/todos/scope.ts" "$WORK/todo-repo/sub")
+jq -e --arg store "$expected" '.storeRoot == $store and .actorId == "claude-abc" and .allowForce == false
+  and (.allowedActions | index("claim") != null and index("delete") == null)' <<<"$started" >/dev/null ||
+  fail "shared todo server started with: $started"
+[[ -d "$expected" ]] || fail "shared todo server did not create the store"
+[[ "$(todo_server "$WORK/other-store" | jq -r .storeRoot)" == "$WORK/other-store" ]] || fail "shared todo server ignores PI_TODO_PATH"
+jq -e '.mcpServers.todos.env.TODO_SCOPE_CWD == "${CLAUDE_PROJECT_DIR}"' "$todo_plugin/.mcp.json" >/dev/null ||
+  fail "shared todos are not scoped to the project"
+grep -qx '## Frontier algorithm' "$todo_plugin/skills/todo-tracker/SKILL.md" || fail "todo-tracker skill lost Pi's conventions"
+printf 'ok: shared todo server uses the same store as Pi\n'
+
 # --- worktree hook ---------------------------------------------------------
 # jj and git read identity and settings from the environment, not the real home.
 tree_home=$(cd -P -- "$WORK" && pwd -P)/tree-home

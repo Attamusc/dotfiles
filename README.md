@@ -210,7 +210,12 @@ notebook guidance](dot_agents/skills/dd-pup/UPSTREAM.md) for commands and scoped
 OAuth setup. Credentials remain in Pup's secure machine-local storage. Personal
 Macs and Fedora do not install Pup or its skills and config.
 
-### Claude Code status line
+### Claude Code shared todos and status line
+
+`dot_claude/skills/shared-todos` is a Claude Code plugin that serves Pi's todo list for
+the current repository, using Pi's task package, store and locks. Claude can do everything
+except delete a todo or take one from another session. It needs the private package
+that the `17-install-pi-agent-tasks` hook installs.
 
 `dot_claude/statusline.mjs` shows how much of the 5-hour and weekly Claude limits is left,
 when they reset, and how full the context is.

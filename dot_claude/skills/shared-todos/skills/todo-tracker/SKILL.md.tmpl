@@ -1,0 +1,18 @@
+---
+name: todo-tracker
+description: Status, claim and blocking conventions for the todo list shared with Pi. Use before reading or changing shared todos, when the user names a TODO-<hex> id, or when they ask what to work on next or to file a ticket.
+---
+
+# todo-tracker
+
+The `todo` tool of the `shared-todos` plugin reads and writes the list Pi uses for this
+repository. Pi sessions may be working from it now. Keep your own step-by-step progress in
+Claude Code's task list, not here.
+
+Two things differ from Pi: `delete` is not available, so close a todo with
+`status: "done"`, and `force` has no effect. If another session holds a todo, ask the user.
+
+{{ $parts := splitList "\n## Identity\n" (include "dot_pi/agent/skills/todo-tracker.md") -}}
+{{ if ne (len $parts) 2 }}{{ fail "todo-tracker.md no longer has exactly one Identity section" }}{{ end -}}
+## Identity
+{{ index $parts 1 -}}
