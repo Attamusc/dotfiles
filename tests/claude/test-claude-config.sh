@@ -152,6 +152,8 @@ jq -e '[.hooks.PreToolUse[].hooks[] | select(.type == "command") |
   select(.command | contains("command-safety.mjs"))] | length == 1' "$merged" >/dev/null ||
   fail "settings merge did not leave exactly one command-safety hook"
 chezmoi_in "$ROOT" "$settings_home" cat "$settings_home/.claude/settings.json" >"$WORK/merged-again.json"
+jq -e '.statusLine.command == "node \"$HOME/.claude/statusline.mjs\""' "$merged" >/dev/null ||
+  fail "settings merge did not register the status line"
 cmp -s "$merged" "$WORK/merged-again.json" || fail "settings merge is not idempotent"
 
 empty_home="$WORK/empty-home"
@@ -202,6 +204,18 @@ mv "$empty_home/.claude/hooks/command-safety.mjs" "$WORK/"
 expect_hook ask 'ls -la'
 mv "$WORK/command-safety.mjs" "$empty_home/.claude/hooks/"
 printf 'ok: a command-safety hook that cannot run asks instead of allowing\n'
+
+# --- status line -----------------------------------------------------------
+statusline() {
+  HOME="$empty_home" sh -c "$(jq -r '.statusLine.command' "$empty_home/.claude/settings.json")" | sed 's/\x1b\[[0-9;]*m//g'
+}
+actual=$(jq -n '{model: {display_name: "Opus"}, effort: {level: "high"}, context_window: {used_percentage: 8.4},
+  rate_limits: {five_hour: {used_percentage: 23.5, resets_at: (now + 8130)},
+                seven_day: {used_percentage: 91.2, resets_at: (now + 273630)}}}' | statusline)
+[[ "$actual" == '5h 77% left (2h 15m) · 7d 9% left (3d 4h) · ctx 8% · Opus high' ]] || fail "status line shows: $actual"
+actual=$(jq -n '{model: {display_name: "Haiku"}, context_window: {used_percentage: null}}' | statusline)
+[[ "$actual" == 'Haiku' ]] || fail "status line without limits shows: $actual"
+printf 'ok: status line shows remaining limits and tolerates missing ones\n'
 
 # --- worktree hook ---------------------------------------------------------
 # jj and git read identity and settings from the environment, not the real home.
