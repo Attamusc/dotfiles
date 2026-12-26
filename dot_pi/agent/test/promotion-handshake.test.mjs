@@ -156,9 +156,9 @@ test("ordinary reader, pickup, and promotion leave a fresh writable managed tree
   await mkdir(join(agentRoot,"skills"),{recursive:true}); await mkdir(sessions);
   for(const name of ["shared","skills/session-reader","skills/session-pickup"]) await cp(join(sourceAgent,name),join(agentRoot,name),{recursive:true,filter:source=>!source.includes("__pycache__")&&!source.endsWith(".pyc")});
   const session=join(sessions,"linear-v3.jsonl"); await cp(join(sourceAgent,"test/fixtures/session-reader/linear-v3.jsonl"),session);
-  const before=await treeHash(agentRoot),reader=join(agentRoot,"skills/session-reader/scripts/read_session.py"),pickup=join(agentRoot,"skills/session-pickup/scripts/pickup.py"),promote=join(agentRoot,"skills/session-pickup/scripts/promote.py");
+  const before=await treeHash(agentRoot),pickup=join(agentRoot,"skills/session-pickup/scripts/pickup.py"),promote=join(agentRoot,"skills/session-pickup/scripts/promote.py");
   for(const result of [
-    spawnSync("python3",["-B",reader,session,"--mode","overview"],{encoding:"utf8"}),
+    spawnSync("pi-session",[session,"--mode","overview"],{encoding:"utf8"}),
     spawnSync("python3",[pickup,"--path",session,"--sessions-root",sessions,"--leaf","b1"],{encoding:"utf8"}),
     spawnSync("python3",[promote,"prepare","--project-root",project],{input:JSON.stringify(fixture),encoding:"utf8"}),
   ]) assert.equal(result.status,0,result.stderr||result.stdout);
