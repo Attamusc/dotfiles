@@ -213,9 +213,11 @@ Macs and Fedora do not install Pup or its skills and config.
 ### Claude Code shared todos and status line
 
 `dot_claude/skills/shared-todos` is a Claude Code plugin that serves Pi's todo list for
-the current repository, using Pi's task package, store and locks. Claude can do everything
-except delete a todo or take one from another session. It needs the private package
-that the `17-install-pi-agent-tasks` hook installs.
+the current repository, using Pi's task package, store and locks. Claude cannot delete a
+todo, or claim or release one that another session holds. The package does not stop it from
+updating or closing one, so the skill tells it to ask first. After `claude --continue`,
+Claude may be unable to release a claim it made earlier; release it in Pi's `/todos`. The
+plugin needs the private package that the `17-install-pi-agent-tasks` hook installs.
 
 `dot_claude/statusline.mjs` shows how much of the 5-hour and weekly Claude limits is left,
 when they reset, and how full the context is.

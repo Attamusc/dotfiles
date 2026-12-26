@@ -2,7 +2,7 @@
 // Claude Code sends the limits only after a session's first response.
 let raw = "";
 for await (const chunk of process.stdin) raw += chunk;
-const { rate_limits: limits = {}, context_window: context, model, effort } = JSON.parse(raw);
+const { rate_limits: limits, context_window: context, model, effort } = JSON.parse(raw);
 
 const paint = (code, text) => `\x1b[${code}m${text}\x1b[0m`;
 const level = (left) => (left <= 10 ? 31 : left <= 25 ? 33 : 32);
@@ -15,12 +15,12 @@ function countdown(resetsAt) {
 }
 
 const parts = [];
-for (const [label, window] of [["5h", limits.five_hour], ["7d", limits.seven_day]]) {
-  if (!window) continue;
-  const left = Math.round(100 - window.used_percentage);
+for (const [label, window] of [["5h", limits?.five_hour], ["7d", limits?.seven_day]]) {
+  if (!Number.isFinite(window?.used_percentage) || !Number.isFinite(window.resets_at)) continue;
+  const left = Math.max(0, Math.round(100 - window.used_percentage));
   parts.push(`${label} ${paint(level(left), `${left}% left`)} ${paint(2, `(${countdown(window.resets_at)})`)}`);
 }
 if (context?.used_percentage != null) parts.push(`ctx ${Math.round(context.used_percentage)}%`);
-parts.push([model.display_name, effort?.level].filter(Boolean).join(" "));
+parts.push([model?.display_name, effort?.level].filter(Boolean).join(" "));
 
-console.log(parts.join(paint(2, " · ")));
+console.log(parts.filter(Boolean).join(paint(2, " · ")));

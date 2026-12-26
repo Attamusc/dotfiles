@@ -9,8 +9,17 @@ The `todo` tool of the `shared-todos` plugin reads and writes the list Pi uses f
 repository. Pi sessions may be working from it now. Keep your own step-by-step progress in
 Claude Code's task list, not here.
 
-Two things differ from Pi: `delete` is not available, so close a todo with
-`status: "done"`, and `force` has no effect. If another session holds a todo, ask the user.
+These rules replace anything below that disagrees:
+
+- `delete` is not available. Close a todo with `status: "done"`.
+- Never pass `force`: `claim` and `release` reject it, even though the "assigned" error
+  suggests it.
+- If another session holds a todo, ask the user before you touch it. The tool refuses
+  `claim` and `release`, but not `update`, and closing a todo drops its holder's claim.
+- After `claude --continue`, the tool may use a different session id and refuse to release
+  your own claim. The claim is yours if its holder is `claude-` followed by the
+  `CLAUDE_CODE_SESSION_ID` that Bash shows. You can still finish and close that todo. To hand
+  it back unfinished, ask the user to release it in Pi's `/todos`.
 
 {{ $parts := splitList "\n## Identity\n" (include "dot_pi/agent/skills/todo-tracker.md") -}}
 {{ if ne (len $parts) 2 }}{{ fail "todo-tracker.md no longer has exactly one Identity section" }}{{ end -}}

@@ -18,7 +18,11 @@ try {
   // The server needs an existing store. Prepare it as Pi's session start does,
   // but leave deleting old closed todos to Pi.
   const history = join(pi, "history");
-  if (!override.trim()) await migrateLegacyTodos(cwd, history);
+  if (!override.trim()) {
+    // This throws when another checkout with the same directory name owns the
+    // unscoped alias. The scoped store used below is unaffected.
+    await migrateLegacyTodos(cwd, history).catch((error) => console.error(`shared-todos: ${error.message}`));
+  }
   const { initializeStore } = await loadTaskPackage("core");
   await initializeStore(resolveTaskStore(cwd, override, history));
 

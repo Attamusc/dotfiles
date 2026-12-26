@@ -215,6 +215,11 @@ actual=$(jq -n '{model: {display_name: "Opus"}, effort: {level: "high"}, context
 [[ "$actual" == '5h 77% left (2h 15m) · 7d 9% left (3d 4h) · ctx 8% · Opus high' ]] || fail "status line shows: $actual"
 actual=$(jq -n '{model: {display_name: "Haiku"}, context_window: {used_percentage: null}}' | statusline)
 [[ "$actual" == 'Haiku' ]] || fail "status line without limits shows: $actual"
+actual=$(jq -n '{rate_limits: {five_hour: {used_percentage: null, resets_at: null}, seven_day: {used_percentage: 104, resets_at: (now + 90)}},
+  context_window: {used_percentage: 8}}' | statusline)
+[[ "$actual" == '7d 0% left (2m) · ctx 8%' ]] || fail "status line with partial limits shows: $actual"
+actual=$(jq -n '{model: {display_name: "Haiku"}, rate_limits: null}' | statusline)
+[[ "$actual" == 'Haiku' ]] || fail "status line with null limits shows: $actual"
 printf 'ok: status line shows remaining limits and tolerates missing ones\n'
 
 # --- shared todos ----------------------------------------------------------
@@ -231,7 +236,7 @@ printf 'import { mkdir } from "node:fs/promises";\nexport const initializeStore 
 printf 'export const startTaskMcpServer = (options) => console.log(JSON.stringify(options));\n' >"$package/mcp.mjs"
 todo_plugin="$todo_home/.claude/skills/shared-todos"
 todo_server() {
-  HOME="$todo_home" CLAUDE_CODE_SESSION_ID=abc TODO_SCOPE_CWD="$WORK/todo-repo/sub" PI_TODO_PATH="$1" \
+  HOME="$todo_home" CLAUDE_CODE_SESSION_ID=abc TODO_SCOPE_CWD="${todo_cwd-$WORK/todo-repo/sub}" PI_TODO_PATH="$1" \
     node --no-warnings "$todo_plugin/server.mjs"
 }
 started=$(todo_server '')
@@ -245,6 +250,13 @@ jq -e --arg store "$expected" '.storeRoot == $store and .actorId == "claude-abc"
   fail "shared todo server started with: $started"
 [[ -d "$expected" ]] || fail "shared todo server did not create the store"
 [[ "$(todo_server "$WORK/other-store" | jq -r .storeRoot)" == "$WORK/other-store" ]] || fail "shared todo server ignores PI_TODO_PATH"
+# Restarting creates the unscoped "sub" alias, which a second checkout then finds taken.
+todo_server '' >/dev/null
+mkdir -p "$WORK/other-repo/sub/.git"
+todo_cwd="$WORK/other-repo/sub" todo_server '' >/dev/null
+started=$(todo_cwd="$WORK/other-repo/sub" todo_server '' 2>"$WORK/todo.err") || fail "a taken alias stopped the shared todo server"
+grep -q 'Both legacy and repository-scoped' "$WORK/todo.err" || fail "a taken alias was not reported"
+[[ "$(jq -r .storeRoot <<<"$started")" == "$todo_home/.pi/history/sub-"*/todos ]] || fail "a taken alias changed the store: $started"
 jq -e '.mcpServers.todos.env.TODO_SCOPE_CWD == "${CLAUDE_PROJECT_DIR}"' "$todo_plugin/.mcp.json" >/dev/null ||
   fail "shared todos are not scoped to the project"
 grep -qx '## Frontier algorithm' "$todo_plugin/skills/todo-tracker/SKILL.md" || fail "todo-tracker skill lost Pi's conventions"
