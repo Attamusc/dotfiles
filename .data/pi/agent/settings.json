@@ -16,7 +16,7 @@
     "git:github.com/Attamusc/pi-television@eda8453fab02b88aa9cff04baf570e5a8741a8e7",
     "git:github.com/Attamusc/pi-lsp@9d26e3364cc1483f5556eba87fdf83157ac3dbe0",
     "git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48",
-    "git:github.com/Attamusc/pi-goals@cf2de4be2f3f22181fd612791ebeaa18066ad6c0"
+    "git:github.com/Attamusc/pi-goals@3218fac82494dc007389ced78683c773296fa6b0"
   ],
   "extensions": [],
   "theme": "system",
