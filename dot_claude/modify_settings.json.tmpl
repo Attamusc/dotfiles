@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Merge the managed hooks into ~/.claude/settings.json without owning the file:
+# Merge the managed hooks and status line into ~/.claude/settings.json without owning the file:
 # Claude Code and /config write other keys here. chezmoi passes the current
 # contents on stdin and writes back stdout. Any earlier copy of a managed hook is
 # replaced, so repeated applies leave exactly one; other keys keep their order.
@@ -47,6 +47,13 @@ for event, script, fallback, options in MANAGED:
     hooks[event] = entries + [
         {**options, "hooks": [{"type": "command", "command": node(script) + fallback}]}
     ]
+
+settings["statusLine"] = {
+    "type": "command",
+    "command": 'node "$HOME/.claude/statusline.mjs"',
+    # Keeps the reset countdowns current while the session is idle.
+    "refreshInterval": 60,
+}
 
 json.dump(settings, sys.stdout, indent=2)
 sys.stdout.write("\n")

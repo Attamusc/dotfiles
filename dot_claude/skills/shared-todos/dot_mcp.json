@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "todos": {
+      "command": "node",
+      "args": ["--no-warnings", "${CLAUDE_PLUGIN_ROOT}/server.mjs"],
+      "env": { "TODO_SCOPE_CWD": "${CLAUDE_PROJECT_DIR}" }
+    }
+  }
+}

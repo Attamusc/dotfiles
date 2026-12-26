@@ -152,6 +152,8 @@ jq -e '[.hooks.PreToolUse[].hooks[] | select(.type == "command") |
   select(.command | contains("command-safety.mjs"))] | length == 1' "$merged" >/dev/null ||
   fail "settings merge did not leave exactly one command-safety hook"
 chezmoi_in "$ROOT" "$settings_home" cat "$settings_home/.claude/settings.json" >"$WORK/merged-again.json"
+jq -e '.statusLine.command == "node \"$HOME/.claude/statusline.mjs\""' "$merged" >/dev/null ||
+  fail "settings merge did not register the status line"
 cmp -s "$merged" "$WORK/merged-again.json" || fail "settings merge is not idempotent"
 
 empty_home="$WORK/empty-home"
@@ -202,6 +204,63 @@ mv "$empty_home/.claude/hooks/command-safety.mjs" "$WORK/"
 expect_hook ask 'ls -la'
 mv "$WORK/command-safety.mjs" "$empty_home/.claude/hooks/"
 printf 'ok: a command-safety hook that cannot run asks instead of allowing\n'
+
+# --- status line -----------------------------------------------------------
+statusline() {
+  HOME="$empty_home" sh -c "$(jq -r '.statusLine.command' "$empty_home/.claude/settings.json")" | sed 's/\x1b\[[0-9;]*m//g'
+}
+actual=$(jq -n '{model: {display_name: "Opus"}, effort: {level: "high"}, context_window: {used_percentage: 8.4},
+  rate_limits: {five_hour: {used_percentage: 23.5, resets_at: (now + 8130)},
+                seven_day: {used_percentage: 91.2, resets_at: (now + 273630)}}}' | statusline)
+[[ "$actual" == '5h 77% left (2h 15m) · 7d 9% left (3d 4h) · ctx 8% · Opus high' ]] || fail "status line shows: $actual"
+actual=$(jq -n '{model: {display_name: "Haiku"}, context_window: {used_percentage: null}}' | statusline)
+[[ "$actual" == 'Haiku' ]] || fail "status line without limits shows: $actual"
+actual=$(jq -n '{rate_limits: {five_hour: {used_percentage: null, resets_at: null}, seven_day: {used_percentage: 104, resets_at: (now + 90)}},
+  context_window: {used_percentage: 8}}' | statusline)
+[[ "$actual" == '7d 0% left (2m) · ctx 8%' ]] || fail "status line with partial limits shows: $actual"
+actual=$(jq -n '{model: {display_name: "Haiku"}, rate_limits: null}' | statusline)
+[[ "$actual" == 'Haiku' ]] || fail "status line with null limits shows: $actual"
+printf 'ok: status line shows remaining limits and tolerates missing ones\n'
+
+# --- shared todos ----------------------------------------------------------
+# The task package is private, so a stub stands in and prints how it was started.
+todo_home="$WORK/todo-home"
+mkdir -p "$todo_home/.claude/skills" "$todo_home/.pi/agent/extensions"
+chezmoi_in "$ROOT" "$todo_home" apply --exclude scripts "$todo_home/.claude/skills/shared-todos" "$todo_home/.pi/agent/extensions/todos"
+pin="$todo_home/.pi/agent/extensions/todos/package-pin.json"
+package="$todo_home/.local/share/pi-agent-tasks/$(jq -r .sha256 "$pin")"
+mkdir -p "$package/node_modules/@attamusc/agent-tasks" "$WORK/todo-repo/.git" "$WORK/todo-repo/sub"
+cp "$pin" "$package/.installed-release.json"
+jq '{name: "@attamusc/agent-tasks", version, private: true}' "$pin" >"$package/node_modules/@attamusc/agent-tasks/package.json"
+printf 'import { mkdir } from "node:fs/promises";\nexport const initializeStore = (root) => mkdir(root, { recursive: true });\n' >"$package/core.mjs"
+printf 'export const startTaskMcpServer = (options) => console.log(JSON.stringify(options));\n' >"$package/mcp.mjs"
+todo_plugin="$todo_home/.claude/skills/shared-todos"
+todo_server() {
+  HOME="$todo_home" CLAUDE_CODE_SESSION_ID=abc TODO_SCOPE_CWD="${todo_cwd-$WORK/todo-repo/sub}" PI_TODO_PATH="$1" \
+    node --no-warnings "$todo_plugin/server.mjs"
+}
+started=$(todo_server '')
+expected=$(HOME="$todo_home" node --no-warnings --input-type=module -e '
+  const [scope, cwd] = process.argv.slice(1);
+  const { scopedTodosDir } = await import(scope);
+  console.log(scopedTodosDir(cwd, `${process.env.HOME}/.pi/history`));' \
+  "$todo_home/.pi/agent/extensions/todos/scope.ts" "$WORK/todo-repo/sub")
+jq -e --arg store "$expected" '.storeRoot == $store and .actorId == "claude-abc" and .allowForce == false
+  and (.allowedActions | index("claim") != null and index("delete") == null)' <<<"$started" >/dev/null ||
+  fail "shared todo server started with: $started"
+[[ -d "$expected" ]] || fail "shared todo server did not create the store"
+[[ "$(todo_server "$WORK/other-store" | jq -r .storeRoot)" == "$WORK/other-store" ]] || fail "shared todo server ignores PI_TODO_PATH"
+# Restarting creates the unscoped "sub" alias, which a second checkout then finds taken.
+todo_server '' >/dev/null
+mkdir -p "$WORK/other-repo/sub/.git"
+todo_cwd="$WORK/other-repo/sub" todo_server '' >/dev/null
+started=$(todo_cwd="$WORK/other-repo/sub" todo_server '' 2>"$WORK/todo.err") || fail "a taken alias stopped the shared todo server"
+grep -q 'Both legacy and repository-scoped' "$WORK/todo.err" || fail "a taken alias was not reported"
+[[ "$(jq -r .storeRoot <<<"$started")" == "$todo_home/.pi/history/sub-"*/todos ]] || fail "a taken alias changed the store: $started"
+jq -e '.mcpServers.todos.env.TODO_SCOPE_CWD == "${CLAUDE_PROJECT_DIR}"' "$todo_plugin/.mcp.json" >/dev/null ||
+  fail "shared todos are not scoped to the project"
+grep -qx '## Frontier algorithm' "$todo_plugin/skills/todo-tracker/SKILL.md" || fail "todo-tracker skill lost Pi's conventions"
+printf 'ok: shared todo server uses the same store as Pi\n'
 
 # --- worktree hook ---------------------------------------------------------
 # jj and git read identity and settings from the environment, not the real home.
