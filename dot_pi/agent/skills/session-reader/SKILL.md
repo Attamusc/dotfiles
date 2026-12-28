@@ -35,6 +35,9 @@ pi-session <path> --mode overview
 | `tools` | Tool calls and results |
 | `costs` | Assistant and subagent token/cost breakdown |
 | `subagents` | Delegation tasks, status, usage, and session/artifact paths |
+| `usage` | Whole-session token totals, cache reads and writes, peak request context, elapsed time, and model changes |
+
+Use `pi-session <path> --mode usage` on linear v3 sessions with complete usage records. It rejects branched, compacted, or aborted histories. Add `--with-children` only when the parent is trusted and the requested scope includes its direct children. This opens linked files, counts each session ID once, and excludes tool-result token summaries.
 
 Page conversation, full, and tool views by user turns with `--offset N --limit N`. Set `--max-content N` for per-block previews; `--max-content 0` disables content truncation. There is no fixed total-output cap or automatic privacy redaction.
 
