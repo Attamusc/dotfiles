@@ -2,6 +2,7 @@
 install.sh
 .github
 README.md
+context.md
 docs/
 packages/
 research/

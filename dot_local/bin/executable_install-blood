@@ -1,0 +1,87 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+fail() { printf 'install-blood: %s\n' "$*" >&2; exit 1; }
+
+version=0.0.19
+case "$(uname -s):$(uname -m)" in
+  Linux:x86_64)
+    platform=linux-x86_64
+    sha=1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8
+    checksum=(sha256sum)
+    rename=(mv -fT)
+    ;;
+  Darwin:arm64)
+    platform=macos-arm64
+    sha=7cbb55dae59d7224e2d1fb1c6a204a4d360105c258f7a8a0e463637ced922128
+    checksum=(shasum -a 256)
+    rename=(/bin/mv -fh)
+    ;;
+  *) fail 'unsupported platform' ;;
+esac
+
+root="$HOME/.local/share/blood-kit"
+kit="$root/$version-$platform"
+bin="$HOME/.local/bin"
+link="$bin/blood"
+for parent in "$HOME/.local" "$bin" "$HOME/.local/share" "$root" "$kit"; do
+  [[ ! -L $parent && ( ! -e $parent || -d $parent ) ]] || fail "unsafe directory: $parent"
+done
+check_link() {
+  if [[ -L $link ]]; then
+    local target
+    target=$(readlink "$link")
+    [[ $target == "$root/"* && ${target#"$root/"} =~ ^[0-9]+\.[0-9]+\.[0-9]+-(linux-x86_64|macos-arm64)/run$ ]] ||
+      fail 'unmanaged symlink'
+  elif [[ -e $link ]]; then
+    fail 'unmanaged binary'
+  fi
+}
+check_link
+verify() {
+  [[ -x $kit/run && -x $kit/blood && ! -L $kit/run && ! -L $kit/blood ]] &&
+    (cd "$kit" && "${checksum[@]}" -c .checksums >/dev/null) || fail 'kit verification failed'
+}
+if [[ ${1:-} == --verify && $# == 1 ]]; then
+  [[ -L $link && $(readlink "$link") == "$kit/run" ]] || fail 'inactive kit'
+  verify
+  printf 'Verified Blood %s (%s)\n' "$version" "$platform"
+  exit 0
+fi
+[[ $# == 0 || ( $# == 2 && $1 == --archive ) ]] || fail 'usage: install-blood [--verify | --archive FILE]'
+mkdir -p "$root" "$bin"
+stage=$(mktemp -d "$root/.install.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+if [[ ! -d $kit || $# == 2 ]]; then
+  if [[ $# == 2 ]]; then
+    cp -- "$2" "$stage/archive"
+  else
+    curl --fail --show-error --silent --location --retry 3 \
+      "https://github.com/anomalyco/blood/releases/download/v$version/blood-$version-$platform.tar.gz" -o "$stage/archive"
+  fi
+  actual=$("${checksum[@]}" < "$stage/archive")
+  [[ ${actual%% *} == "$sha" ]] || fail 'release checksum mismatch'
+fi
+if [[ ! -d $kit ]]; then
+  mkdir "$stage/kit"
+  tar xzf "$stage/archive" -C "$stage/kit"
+  [[ $kit == /* ]] || fail 'expected an absolute install path'
+  printf '#!/bin/bash\nset -eu\nkit=%q\ntools=%q\n' "$kit" "$root/llvm/usr" > "$stage/kit/run"
+  cat >> "$stage/kit/run" <<'BASH'
+# A signed, user-local Fedora toolchain may be provisioned on hosts without system Clang.
+if [[ -z ${BLOOD_CC:-} && ! -x /usr/bin/clang && -x $tools/bin/clang ]]; then
+  export PATH="$tools/bin:$PATH"
+  export LD_LIBRARY_PATH="$tools/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+exec "$kit/blood" "$@"
+BASH
+  chmod 755 "$stage/kit/run"
+  (cd "$stage/kit" && find . -type f ! -name .checksums -print0 | xargs -0 "${checksum[@]}" > .checksums)
+  [[ ! -e $kit && ! -L $kit ]] || fail 'release destination changed'
+  mv "$stage/kit" "$kit"
+fi
+verify
+ln -s "$kit/run" "$stage/blood"
+check_link
+"${rename[@]}" "$stage/blood" "$link"
+printf 'Installed Blood %s (%s)\n' "$version" "$platform"

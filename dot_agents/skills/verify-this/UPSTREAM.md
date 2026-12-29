@@ -21,6 +21,8 @@ This skill adapts Cursor Team Kit's `verify-this` skill into the verification fr
 
 ## Local deviations
 
+- Added an opt-in reference for standalone Surely capture through the existing shell owner. Packets have no verdict authority.
+
 - Replaced the upstream baseline/treatment-only workflow with a definition-driven, bounded check manifest that supports changes, claims, features, commands, and integrations.
 - Added selection and validation of one trusted project verification definition. Missing definitions permit only repository-evidenced generic checks and force an incomplete-coverage verdict.
 - Delegated affected-scope analysis to `blast-radius`, live execution to `control-cli`, and contract comparison to `verify-integration` rather than duplicating those capabilities. New workstation checks use Rex on macOS and Fedora; existing sessions stay with their actual host.

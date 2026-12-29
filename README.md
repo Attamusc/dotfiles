@@ -10,7 +10,7 @@ shared contract.
 
 ## Supported platforms
 
-- macOS on Apple silicon or Intel
+- macOS on Apple silicon or Intel (the private Blood CLIs `pi-session` and `surely` require macOS 15+ on Apple silicon; no Intel builds)
 - Fedora 44 on x86_64
 
 Other Linux distributions, older Fedora releases, Windows bootstrap,
@@ -135,10 +135,11 @@ opens the Spin picker, and **Ctrl+B, then O** starts a workspace. See the
 | Pi terminal host | Rex app (separate install) | Rex CLI and Server (separate install) |
 | Native terminal tools | Homebrew | DNF |
 | Go, Node, and Rust | mise | mise |
+| Blood 0.0.19 | SHA-256-pinned kit on Apple silicon, Xcode Command Line Tools | SHA-256-pinned kit, DNF clang/lld/make |
 | Spin | mise Go backend | mise Go backend |
 | Fedora package gaps | — | mise/Aqua |
 | Pi | Checksum-pinned standalone release at `~/.local/bin/pi` on new Macs | Checksum-pinned standalone release at the same path |
-| OpenCode V2 | Homebrew `anomalyco/tap/opencode-v2` | mise npm `@opencode/cli@2.0.28` |
+| OpenCode V2 | Homebrew `anomalyco/tap/opencode-v2` | mise npm `@opencode/cli@2.4.0` |
 | Copilot CLI | Homebrew cask | mise npm backend |
 | Datadog Pup CLI and product skills | Work profile only: Homebrew + `~/.agents/skills/` | — |
 | Neovim | Bob stable | Bob stable |
@@ -186,10 +187,11 @@ packages follow the same policy: installing a capability does not guarantee its
 server executables. See [ADR-0008](docs/adr/0008-semantic-intelligence-as-a-pi-package.md)
 for the standalone LSP package boundary and optional-server decision.
 
-The pinned `pi-lsp` 0.3.0 package supports TypeScript/JavaScript, Rust, and Ruby
-through one tool (contract v3): definitions, references, hover, workspace symbols,
+The pinned `pi-lsp` 0.4.0 package supports TypeScript/JavaScript, Rust, Ruby and Go
+through one tool (contract v4): definitions, references, hover, workspace symbols,
 and explicit diagnostics where the selected backend supports them. Diagnostics
-do not run automatically after edits. Rust diagnostics are partial native
+do not run automatically after edits. Go requires the supported Linux gopls profile.
+Go and Rust diagnostics are partial native
 snapshots, not cargo-check results; Ruby diagnostics are syntax-only and its
 references are best-effort.
 
@@ -319,7 +321,19 @@ not install packages or apply home-directory state. Negative tests run only in
 temporary repositories, and protected ignored state is compared before and
 after mutation-capable phases.
 
+## Blood CLI development
+
+The Blood installer checks the release archive before unpacking the complete kit
+under `~/.local/share/blood-kit` and links `~/.local/bin/blood` to its launcher.
+Use `install-blood --verify` to check the active link and local file checksums.
+Use the managed installer rather than `blood update`. On Fedora, native builds
+need Clang 16+ and LLD. On macOS install Xcode Command Line Tools. Intel Macs
+do not get the compiler. An existing unmanaged `blood` command at the target
+is not replaced.
+
 ## Pi verification and workflows
+
+On Fedora 44 x86-64 and Apple silicon Macs, the private release installers for `pi-session` and `surely` require `gh` access to both repositories on first install and upgrades. They verify version-specific checksums before activation. See [Surely capture](docs/pi-verification.md#receipt-pilot).
 
 The managed Phase 1 verification bundle provides five shared actions for scoped
 verification, project check definitions, maintenance, impact analysis, and live

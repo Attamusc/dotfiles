@@ -34,8 +34,14 @@ pi-session <path> --mode overview
 | `full` | Message text, thinking blocks, tool calls/results, and subagent paths |
 | `tools` | Tool calls and results |
 | `costs` | Assistant and subagent token/cost breakdown |
-| `subagents` | Delegation tasks, status, usage, and session/artifact paths |
+| `subagents` | Legacy delegation results, usage, and session/artifact paths |
+| `activity` | Counts of tool calls, nested errors, launches, completion conflicts and capture gaps |
+| `friction` | Repeated workspace trust refusals by exact role and absolute cwd, plus coverage gaps |
 | `usage` | Whole-session token totals, cache reads and writes, peak request context, elapsed time, and model changes |
+
+Use `pi-session <path> --mode friction` for aggregate direct-call retry signals. A matching start breaks the streak. Missing identities, broken history and nested calls limit coverage. A repeat does not establish wasted work. No child sessions are opened.
+
+For activity across interrupted or compacted histories, start with `pi-session <path> --mode activity`. It reads only the named file, reports counts without content, and includes abandoned branches. Report unreadable lines, partial or missing capture and unlinked completions. Neither wrapper success nor exit zero establishes task success.
 
 Use `pi-session <path> --mode usage` on linear v3 sessions with complete usage records. It rejects branched, compacted, or aborted histories. Add `--with-children` only when the parent is trusted and the requested scope includes its direct children. This opens linked files, counts each session ID once, and excludes tool-result token summaries.
 

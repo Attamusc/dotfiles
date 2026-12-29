@@ -18,6 +18,10 @@ Use saved workflows only when deliberately selecting the coded engine. After par
 
 An idle `$atta-task` or `$atta-push` request grants that saved entry once. Ordinary visible/direct work does not need a token. Never silently trust a script or project. Saved scripts are trusted Node code, not a sandbox. Review imported recipe bytes as well as entrypoint bytes before approval: native exact-version trust hashes the entrypoint, not its dependency graph. The push wrapper composes the authored iterate-pr workflow linked into this profile; no recursive workflow_run or child workflow commands.
 
+## Local maintenance pilot
+
+For a personal maintenance fix only, if `~/.local/state/surely/pilot-v0.2.0/ACTIVE.md` exists, read it before preparing verification evidence. This is a bounded ten-task Surely pilot, not permission to run extra commands, access private data, or weaken checks. Skip employer work, untrusted projects and tasks outside its scope. No marker means no pilot.
+
 ## Assign roles and finish criteria
 
 Use the machine-configured agent definitions for model, provider and thinking. For visible subagents, omit the model override and inherit the selected agent's configuration. Parent provides evidence, maker, judge, checker and prose-checker definitions. The existing `gpt` and `claude` provider mapping in `.data/pi/agent/model-providers.json`, extended by the machine's `.data-private/pi/agent/model-providers.json`, renders these definitions through `pi-model-provider`. Only override a model for an explicitly requested model comparison or user selection, retaining the configured provider for its family. Never hardcode a provider or silently switch providers to rescue missing authentication or availability; report the blocker instead.

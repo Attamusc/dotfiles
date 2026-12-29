@@ -1,0 +1,11 @@
+{{- $mac := and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") -}}
+{{- $fedora := and (eq .chezmoi.os "linux") (eq .chezmoi.arch "amd64") (eq .chezmoi.osRelease.id "fedora") (eq .chezmoi.osRelease.versionID "44") -}}
+{{- if or $mac $fedora -}}
+#!/bin/bash
+set -euo pipefail
+# Installer and release pins: {{ include "dot_local/bin/executable_install-surely" | sha256sum }}
+{{ if $mac -}}
+export PATH="/opt/homebrew/bin:$PATH"
+{{ end -}}
+exec "$HOME/.local/bin/install-surely"
+{{ end -}}

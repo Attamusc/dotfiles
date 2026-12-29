@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 
-function notes_prompt() {
-  local COUNT=$(grep -ERn "\b$2\b" $1 2>/dev/null | wc -l | sed 's/ //g')
-  if [ $COUNT != 0 ]; then
-    echo "$2: $COUNT";
-  fi
-}
+set -o pipefail
 
-if [[ -z $1 ]]; then
-  DIR="."
-else
-  DIR=$1
-fi
-
+DIR=${1:-.}
 for PATTERN in TODO HACK REFACTOR FIXME OPTIMIZE; do
-  notes_prompt $DIR $PATTERN
+  COUNT=$(
+    { grep -ERn -- "\b$PATTERN\b" "$DIR" || {
+      status=$?
+      if [[ $status -ne 1 ]]; then
+        exit "$status"
+      fi
+    }; } | wc -l
+  ) || exit "$?"
+  if (( COUNT > 0 )); then
+    printf '%s: %d\n' "$PATTERN" "$COUNT"
+  fi
 done
