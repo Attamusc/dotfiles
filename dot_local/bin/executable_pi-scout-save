@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Save one parent-approved inline handoff outside the checkout."""
+import os
+from pathlib import Path
+import re
+import sys
+
+
+def save(run, assignment, data):
+    if not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,99}", key) for key in (run, assignment)):
+        raise ValueError("invalid run or assignment ID")
+    if not data.strip() or len(data) > 65536:
+        raise ValueError("expected 1–65536 bytes of nonblank text")
+    data.decode("utf-8")
+    root = Path.home()
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
+    parent = os.open(root, flags)
+    try:
+        for part in (".local", "state", "pi-scout", run):
+            try:
+                os.mkdir(part, 0o700, dir_fd=parent)
+            except FileExistsError:
+                pass
+            child = os.open(part, flags, dir_fd=parent)
+            os.close(parent)
+            parent = child
+            root /= part
+        name = assignment + ".md"
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+        except OSError:
+            os.unlink(name, dir_fd=parent)
+            raise
+        return root / name
+    finally:
+        os.close(parent)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit("usage: pi-scout-save RUN_ID ASSIGNMENT_ID < summary")
+    try:
+        print(save(sys.argv[1], sys.argv[2], sys.stdin.buffer.read(65537)))
+    except (OSError, ValueError) as error:
+        sys.exit(f"pi-scout-save: {error}")

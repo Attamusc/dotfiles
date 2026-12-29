@@ -1,5 +1,6 @@
 bat	bat
 chezmoi	chezmoi
+clang	clang
 claude-code	claude
 curl	curl
 eza	eza
@@ -15,6 +16,8 @@ gnupg2	gpg
 helix	hx
 jq	jq
 just	just
+lld	ld.lld
+make	make
 mosh	mosh
 procps-ng	ps
 ripgrep	rg

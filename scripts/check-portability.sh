@@ -346,6 +346,7 @@ bat
 cc
 chezmoi
 chsh
+clang
 claude
 curl
 delta
@@ -360,6 +361,8 @@ gpg
 hx
 jq
 just
+ld.lld
+make
 mosh
 ps
 rg

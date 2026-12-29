@@ -1,5 +1,6 @@
 bat
 chezmoi
+clang
 claude-code
 curl
 eza
@@ -15,6 +16,8 @@ gnupg2
 helix
 jq
 just
+lld
+make
 mosh
 procps-ng
 ripgrep

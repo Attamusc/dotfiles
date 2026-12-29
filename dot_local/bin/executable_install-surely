@@ -1,0 +1,83 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+fail() { printf 'surely installer: %s\n' "$*" >&2; exit 1; }
+
+[[ $# == 0 || ( $# == 1 && $1 == --verify ) ]] || fail 'usage: install-surely [--verify]'
+release=v0.2.0
+repo=github.com/Attamusc/surely
+adapter_sha=e2c630b28ca0d763755d53f42b24837e4aacb4d576b17152e61de29b2bdcd75e
+case "$(uname -s):$(uname -m)" in
+  Linux:x86_64)
+    asset=surely-linux-amd64
+    binary_sha=c46e06de4515bef69fe87a895da3732b526b7456bd202d52b26b7b08e9712c8f
+    checksum=(sha256sum)
+    rename=(mv -fT)
+    ;;
+  Darwin:arm64)
+    asset=surely-darwin-arm64
+    binary_sha=65c7ad17424b5f5518cf2781cf390880c8c7035f5a0d5afac7c1d007a4f4eb26
+    checksum=(shasum -a 256)
+    rename=(/bin/mv -fh)
+    ;;
+  *) fail 'unsupported platform' ;;
+esac
+[[ $binary_sha =~ ^[a-f0-9]{64}$ && $adapter_sha =~ ^[a-f0-9]{64}$ ]] || fail 'missing SHA256 pin'
+
+bin="$HOME/.local/bin"
+root="$HOME/.local/share/surely"
+pair="$root/$release"
+link="$bin/surely"
+for parent in "$HOME/.local" "$bin" "$HOME/.local/share" "$root" "$pair"; do
+  [[ ! -L $parent && ( ! -e $parent || -d $parent ) ]] || fail "unsafe directory: $parent"
+done
+
+matches() {
+  local hash
+  [[ -f $1 && ! -L $1 ]] || return 1
+  hash=$("${checksum[@]}" < "$1") || return 1
+  [[ ${hash%% *} == "$2" ]]
+}
+
+check_link() {
+  if [[ -L $link ]]; then
+    local current
+    current=$(readlink "$link") || fail 'cannot inspect link'
+    [[ $current == "$root/"* && ${current#"$root/"} =~ ^v[0-9]+\.[0-9]+\.[0-9]+/surely$ ]] || fail 'unmanaged link'
+  elif [[ -e $link ]]; then
+    fail 'unmanaged destination'
+  fi
+}
+
+check_link
+if [[ -d $pair ]]; then
+  [[ -x $pair/surely ]] && matches "$pair/surely" "$binary_sha" &&
+    matches "$pair/capture.bash" "$adapter_sha" || fail 'existing release failed verification'
+  if [[ -L $link && $(readlink "$link") == "$pair/surely" ]]; then
+    printf 'Verified surely %s and capture adapter.\n' "$release"
+    exit 0
+  fi
+fi
+[[ $# == 0 ]] || fail 'verified installation unavailable'
+mkdir -p -- "$bin" "$root"
+stage=$(mktemp -d "$root/.install.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+if [[ ! -d $pair ]]; then
+  mkdir "$stage/pair"
+  GH_PROMPT_DISABLED=1 gh release download "$release" --repo "$repo" \
+    --pattern "$asset" --pattern capture.bash --dir "$stage/pair"
+  matches "$stage/pair/$asset" "$binary_sha" && matches "$stage/pair/capture.bash" "$adapter_sha" ||
+    fail 'SHA256 verification failed'
+  mv "$stage/pair/$asset" "$stage/pair/surely"
+  chmod 0755 "$stage/pair/surely"
+  chmod 0644 "$stage/pair/capture.bash"
+  [[ ! -e $pair && ! -L $pair ]] || fail 'release destination changed'
+  mv "$stage/pair" "$pair"
+fi
+ln -s "$pair/surely" "$stage/surely"
+check_link
+"${rename[@]}" -- "$stage/surely" "$link"
+printf 'Installed verified surely %s and capture adapter.\n' "$release"

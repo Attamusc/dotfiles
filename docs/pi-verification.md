@@ -2,6 +2,16 @@
 
 Phase 1 of the selective Cursor plugin adoption is installed as five shared skills. It works directly through Pi and existing execution owners, independently of the separately managed `pi-workflows` package. Session pickup, Glimpse review, Advisor automation, and the other roadmap phases are not enabled by this bundle.
 
+## Receipt pilot
+
+For public installer mocks run `python3 -B -m unittest discover -s tests -p test_install_pi_session.py` from a disposable source export. This never substitutes for an authenticated release download. Keep that separate and explicitly authorized.
+
+On Fedora 44 x86-64 and Apple Silicon macOS, the chezmoi hook runs `install-surely` to install the matching binary and capture adapter from the private Attamusc/surely release. Initial installation needs authenticated GitHub CLI access. Both files must match the pinned SHA-256 values before activation. An unmanaged destination, failed download or checksum mismatch stops the hook and can interrupt apply. Run `~/.local/bin/install-surely --verify` for an offline check of both files and the active link. Old JavaScript snapshots are incompatible.
+
+Follow [Surely capture](../dot_agents/skills/verify-this/references/surely.md) only for an explicit pilot. Installing the pair does not opt a machine into the pilot. The local ten-task trial uses `~/.local/state/surely/pilot-v0.2.0/ACTIVE.md`; rename the marker to `PAUSED.md` to pause.
+
+The paired synthetic benchmark exercises ten cases with two required commands each, alternating order against a scripted manual-format baseline. It measures elapsed time and evidence correctness, not human effort. Before making this a default, measure ten matched maintenance tasks per route, including all setup, selection, normalization and reconciliation. Require at least 50% fewer manual actions, unchanged coverage, byte-stable decisions, zero false greens and no added ordinary permissions or unauthorized writes. Record median time to a valid review packet. Keep it opt-in until those conditions are met.
+
 ## Choosing a verification action
 
 | Need | Invoke | Durable write? |

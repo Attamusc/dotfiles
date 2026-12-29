@@ -70,7 +70,7 @@ cp -- "$MOCK_PAYLOAD" "$9/$7"
         self.assertEqual(self.dest.read_bytes(), PAYLOAD)
         self.assertEqual(self.dest.stat().st_mode & 0o777, 0o755)
         argv = self.log.read_text().splitlines()
-        self.assertEqual(argv[:-1], ['release', 'download', 'v0.2.0', '--repo',
+        self.assertEqual(argv[:-1], ['release', 'download', 'v0.4.0', '--repo',
                                      'github.com/Attamusc/pi-session', '--pattern', self.asset, '--dir'])
         self.assertEqual(Path(argv[-1]).parent, self.bin)
         self.log.unlink()

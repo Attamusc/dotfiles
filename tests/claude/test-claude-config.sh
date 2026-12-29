@@ -271,8 +271,8 @@ printf '[user]\nname = "Test"\nemail = "test@example.invalid"\n' >"$JJ_CONFIG"
 printf '[user]\nname = Test\nemail = test@example.invalid\n' >"$GIT_CONFIG_GLOBAL"
 worktree_create() {
   jq -cn --arg cwd "$1" --arg name "$2" '{hook_event_name: "WorktreeCreate", cwd: $cwd, name: $name}' |
-    HOME="$tree_home" node "$ROOT/dot_claude/hooks/worktree.mjs" 2>"$WORK/tree.err"
-}
+    HOME="$tree_home" node "$ROOT/dot_claude/hooks/worktree.mjs"
+} 2>"${3:-$WORK/tree.err}"
 worktree_remove() {
   jq -cn --arg path "$1" '{hook_event_name: "WorktreeRemove", cwd: "/", worktree_path: $path}' |
     HOME="$tree_home" node "$ROOT/dot_claude/hooks/worktree.mjs" 2>"$WORK/tree.err"
@@ -285,8 +285,23 @@ jj_quiet git init --colocate "$jj_repo"
 mkdir "$jj_repo/sub"
 echo base >"$jj_repo/sub/file"
 (cd "$jj_repo" && jj_quiet commit -m base && echo wip >wip)
-for i in 1 2 3 4; do worktree_create "$jj_repo/sub" "agent-$i" >"$WORK/tree-$i" & done
-wait
+tree_pids=()
+for i in 1 2 3 4; do
+  worktree_create "$jj_repo/sub" "agent-$i" "$WORK/tree-$i.err" >"$WORK/tree-$i" &
+  tree_pids[$i]=$!
+done
+tree_failed=0
+for i in 1 2 3 4; do
+  if wait "${tree_pids[$i]}"; then
+    continue
+  else
+    printf 'error: parallel jj workspace agent-%s exited %s (stderr, up to 4096 bytes):\n' "$i" "$?" >&2
+    head -c 4096 "$WORK/tree-$i.err" >&2 || :
+    printf '\n' >&2
+    tree_failed=1
+  fi
+done
+(( tree_failed == 0 )) || fail "parallel jj workspace creation failed"
 for i in 1 2 3 4; do
   [[ -f "$(cat "$WORK/tree-$i")/sub/file" ]] || fail "parallel jj workspace agent-$i was not created"
 done

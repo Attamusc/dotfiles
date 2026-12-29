@@ -221,6 +221,8 @@ Every delegation brief must state the target, scope, constraints, expected outpu
 
 Child handoffs flow upward as bounded findings, evidence, and blockers. The parent owns synthesis and decisions. Do not forward child transcripts or substitute transcript volume for a focused handoff.
 
+When the installed capabilities schema supports `cwd`, preflight native Claude against the exact intended dispatch directory as well as checking version eligibility. Stop on blocked or unknown workspace trust; never retry an unchanged refusal, grant trust, switch workspaces or substitute another role. Eligibility is advisory; dispatch rechecks.
+
 **Review profiles:** Use `reviewer` for code review and `validator` for integration/contract validation, including generic role references in skills, plans, and examples. Public definitions default explicitly to Pi with their normal tools and provider mapping. The private `.data-private/pi/agent/review-runner.json` selector may render these same names as native Claude evidence-only profiles; see `docs/private-overlays.md`. Saved Pi-only workflows use `workflow-reviewer` regardless of this selector; preserve their Pi-only runner guard.
 
 For portable evidence-only review, the parent resolves todos, captures a bounded diff, runs tests, and supplies changed paths, acceptance criteria or contract references, exact test argv/status/output, and labeled omissions. For larger diffs, prepare bounded evidence files in the child's working directory and give exact paths; keep the task under 60 KiB. Plan checks receive the proposal and resolved draft tasks instead of implementation evidence.
@@ -264,7 +266,7 @@ subagent({ name: "Scout: DB", agent: "scout", task: "Map database schema" })
 - **Code review needed** → Delegate to `reviewer` (quality/security/maintainability)
 - **Need to prove a claim or change wrong** → Delegate to `adversarial-reviewer` (correctness/evidence/citation integrity). Complementary to `reviewer`, not a replacement.
 - **Irreversible operation, declared integration contract, or security-sensitive change** → Spawn `validator` after worker finishes. The validator confirms the implementation matches its source-of-truth contract and checks the relevant risk boundary. A todo isn't truly done until validator passes.
-- **Need context first** → Start with `scout`
+- **Need context first** → Start with `scout`. Keep its read-only tool policy and inline response. Never assign a shared output file. Only if a durable handoff was requested, the parent can pipe a bounded, non-sensitive summary to `pi-scout-save RUN_ID ASSIGNMENT_ID` with distinct host-issued IDs. A collision is an error, not permission to overwrite.
 - **Web research or external info needed** → Delegate to `researcher`
 
 #### When NOT to Delegate

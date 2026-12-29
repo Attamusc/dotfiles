@@ -48,6 +48,8 @@ Reject checks that lack an objective pass signal, a bound, a justified relations
 
 ### 5. Execute through existing owners
 
+If the user requested Surely capture, apply `references/surely.md` before launching anything.
+
 Use Rex for new Pi workstation workflows on macOS and Fedora, including Fedora as a primary workstation or a Mac-driven Rex Server. Leave existing sessions with their actual host. Invoke `control-cli` for every live CLI or interactive check. It selects Pi `bash` plus `command-safety`, `pi-interactive-subagents` on the selected host, or an activated `pi-workflows` runtime and governs preflight, approval, timeout, capture, cleanup, and exit proof. Never implement a substitute controller or bypass its mutation approval.
 
 Execute only manifest checks. When a required capability is unavailable, record `unsupported` and continue only independent checks. Preserve bounded output or a reference to the owner's native record. Native JSONL, session records, transcripts, screenshots, and command output are supporting evidence, not another verdict store.
@@ -57,6 +59,8 @@ Execute only manifest checks. When a required capability is unavailable, record 
 Give every planned check exactly one terminal status: `pass`, `fail`, `error`, `skipped`, or `unsupported`. Give each exactly one evidence grade: `measured`, `observed`, `agent-reported`, or `unverified`.
 
 A `pass` requires `measured` or `observed` evidence. Agent summaries remain `agent-reported`; do not promote them to observations. Prefer measured evidence when evidence conflicts and preserve the disagreement. A check with required but unproven cleanup is `error`, not `pass`. A cancellation or termination request is not exit proof.
+
+For a Surely pilot, replay the packet and check the actual recorded outcomes against every manifest entry. A current packet is supporting evidence only; it is neither approval nor a verdict.
 
 ### 7. Render the canonical report
 
