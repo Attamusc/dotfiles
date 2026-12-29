@@ -1,0 +1,92 @@
+{{- if eq (includeTemplate "workstation-profile" .) "personal" -}}
+{{- $pin := includeTemplate "pi-conductor-pin" . | mustFromJson -}}
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$HOME"
+revision={{ $pin.revision }}
+adapter={{ $pin.adapter }}
+base="$HOME/.local/share/pi-conductor"
+target="$base/{{ includeTemplate "pi-conductor-runtime" . }}"
+config="$HOME/.config/pi-conductor"
+state="$HOME/.local/state/pi-conductor"
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export GIT_TERMINAL_PROMPT=0
+unset MISE_GLOBAL_CONFIG_FILE
+export MISE_CONFIG_DIR="$HOME/.config/mise"
+export MISE_UPGRADE_AUTO_PRUNE=false
+mkdir -p "$base" "$config" "$state"
+for dir in "$base" "$config" "$state"; do
+  [[ -O "$dir" && ! -L "$dir" ]] || exit 1
+  chmod 700 "$dir"
+done
+tmp=$(mktemp -d "$base/.setup.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+
+cat >"$tmp/local.ts" <<'TS'
+{{ includeTemplate "pi-conductor-local.ts" . }}
+TS
+if [[ ! -e "$target" ]]; then
+  git init -q "$tmp/src"
+  git -C "$tmp/src" fetch -q --depth=1 https://github.com/Attamusc/pi-conductor.git "$revision"
+  [[ $(git -C "$tmp/src" rev-parse FETCH_HEAD) == "$revision" ]] || exit 1
+  mkdir "$tmp/package"
+  git -C "$tmp/src" archive "$revision" pi-extension package.json package-lock.json config.json.example README.md |
+    tar -xf - -C "$tmp/package"
+  mise exec -- npm ci --prefix "$tmp/package" --no-fund --no-audit
+  cp "$tmp/local.ts" "$tmp/package/local.ts"
+  mise exec -- node --input-type=module - "$tmp/package" <<'JS'
+import { readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const path = process.argv[2] + "/package.json";
+const pkg = JSON.parse(readFileSync(path));
+if (pkg.name !== "pi-conductor" || !pkg.private) throw Error("Unexpected package");
+await import(pathToFileURL(process.argv[2] + "/node_modules/pi-agent-execution/dist/index.js"));
+pkg.pi.extensions = ["./local.ts"];
+writeFileSync(path, JSON.stringify(pkg, null, 2) + "\n");
+JS
+  echo "$revision" > "$tmp/package/revision"
+  mv "$tmp/package" "$target"
+fi
+[[ ! -L "$target" && -f "$target/local.ts" && -f "$target/pi-extension/subagents/index.ts" ]] || exit 1
+[[ $(<"$target/revision") == "$revision" ]] || exit 1
+cmp "$tmp/local.ts" "$target/local.ts"
+
+peer="$base/claude-$adapter"
+if [[ ! -e "$peer" ]]; then
+  mise exec -- npm install --prefix "$tmp/peer" --no-save --no-audit --no-fund "@agentclientprotocol/claude-agent-acp@$adapter"
+  mv "$tmp/peer" "$peer"
+fi
+acp="$peer/node_modules/.bin/claude-agent-acp"
+[[ -x "$acp" ]] || exit 1
+mise exec -- node --input-type=module - "$config" "$acp" <<'JS'
+import { existsSync, writeFileSync, lstatSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { dirname } from "node:path";
+const [dir, acp] = process.argv.slice(2);
+const home = process.env.HOME;
+function seed(name, build) {
+  const file = dir + "/" + name + ".json";
+  if (!existsSync(file)) writeFileSync(file, JSON.stringify(build(), null, 2) + "\n", { flag: "wx", mode: 0o600 });
+  const st = lstatSync(file);
+  if (!st.isFile() || st.uid !== process.getuid() || (st.mode & 0o777) !== 0o600) throw Error("Check ownership and mode 0600: " + file);
+}
+seed("project-profiles", () => {
+  const which = name => execFileSync("/usr/bin/which", [name], {encoding: "utf8"}).trim();
+  const common = {project: "@current", retain: true, timeoutMs: 600000, sessionTimeoutMs: 28800000};
+  const env = ["/usr/bin/env", "-i", "HOME=" + home];
+  return {
+    claude: {...common, permissions: "ask-edit",
+      command: [...env, "PATH=" + dirname(process.execPath) + ":/usr/bin:/bin", "DISABLE_AUTOUPDATER=1",
+        "CLAUDE_CODE_EXECUTABLE=" + which("claude"), acp],
+      config: {model: "sonnet", effort: "low", mode: "default"}},
+    antigravity: {...common, permissions: "native",
+      command: [...env, "PATH=/usr/bin:/bin", which("agy"), "--settings", '{"useG1Credits":false}', "acp", "--include-default-customizations=false"],
+      config: {model: "gemini-4-neon", thought_level: "low"}}
+  };
+});
+const profiles = JSON.parse(readFileSync(dir + "/project-profiles.json"));
+if (profiles.claude && profiles.antigravity)
+  seed("preferences", () => ({roles: {maker: "claude", reviewer: "antigravity"}}));
+JS
+{{ end -}}
