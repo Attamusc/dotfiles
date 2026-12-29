@@ -24,6 +24,28 @@
   {{- $_ := set $settings "packages" ($packages | uniq) -}}
   {{- $_ := unset $settings "packageSourceOverrides" -}}
 {{- end -}}
+{{- if eq (includeTemplate "workstation-profile" .) "personal" -}}
+  {{- $runtime := joinPath .chezmoi.destDir ".local/share/pi-conductor" (includeTemplate "pi-conductor-runtime" .) -}}
+  {{- $packages := list -}}
+  {{- $found := false -}}
+  {{- range $entry := $settings.packages -}}
+    {{- $source := $entry -}}
+    {{- if kindIs "map" $entry }}{{ $source = $entry.source }}{{ end -}}
+    {{- if eq $source "git:github.com/Attamusc/pi-interactive-subagents@47ab1de713733c9f86dbdf29e7e80ecc5434f6cc" -}}
+      {{- if or $found (not (kindIs "string" $entry)) }}{{ fail "Ambiguous delegation package" }}{{ end -}}
+      {{- $found = true -}}
+      {{- $packages = append $packages $runtime -}}
+    {{- else -}}
+      {{- if regexMatch "(?i)pi-conductor|pi-interactive-subagents" $source }}{{ fail "Conflicting personal delegation package" }}{{ end -}}
+      {{- $packages = append $packages $entry -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not $found }}{{ fail "Expected delegation pin missing; check personal package overrides" }}{{ end -}}
+  {{- $_ := set $settings "packages" $packages -}}
+  {{- if not (hasKey $settings "piConductor") -}}
+    {{- $_ := set $settings "piConductor" (dict "nativeRoles" (list "claude-delegate" "council-neon" "council-opus" "neon-delegate" "reviewer" "validator")) -}}
+  {{- end -}}
+{{- end -}}
 {{- $_ := unset $settings "lastChangelogVersion" -}}
 {{- $path := joinPath .chezmoi.destDir ".pi/agent/settings.json" -}}
 {{- if stat $path -}}

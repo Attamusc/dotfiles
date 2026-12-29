@@ -1,0 +1,2 @@
+{{- $pin := includeTemplate "pi-conductor-pin" . | mustFromJson -}}
+{{- printf "%s-%s" $pin.revision (includeTemplate "pi-conductor-local.ts" . | sha256sum | trunc 16) -}}
