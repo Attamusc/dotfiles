@@ -19,10 +19,12 @@ Choose files relevant to the request; an exact leaf ID or managed-root argument 
 
 ## Inspect sessions
 
-Resolve script paths relative to this skill directory. Start with an overview:
+Use `pi-session` from `~/.local/bin`. Chezmoi installs it on Fedora 44 x86-64 and Apple Silicon Macs (macOS 15+). There is no Intel Mac build. If missing on a supported host, check GitHub CLI access to `Attamusc/pi-session` and run `~/.local/bin/install-pi-session`.
+
+Start with an overview:
 
 ```bash
-python3 -B scripts/read_session.py <path> --mode overview
+pi-session <path> --mode overview
 ```
 
 | Mode | Output |
@@ -33,12 +35,15 @@ python3 -B scripts/read_session.py <path> --mode overview
 | `tools` | Tool calls and results |
 | `costs` | Assistant and subagent token/cost breakdown |
 | `subagents` | Delegation tasks, status, usage, and session/artifact paths |
+| `usage` | Whole-session token totals, cache reads and writes, peak request context, elapsed time, and model changes |
+
+Use `pi-session <path> --mode usage` on linear v3 sessions with complete usage records. It rejects branched, compacted, or aborted histories. Add `--with-children` only when the parent is trusted and the requested scope includes its direct children. This opens linked files, counts each session ID once, and excludes tool-result token summaries.
 
 Page conversation, full, and tool views by user turns with `--offset N --limit N`. Set `--max-content N` for per-block previews; `--max-content 0` disables content truncation. There is no fixed total-output cap or automatic privacy redaction.
 
 ```bash
-python3 -B scripts/read_session.py <path> --mode full --offset 3 --limit 5
-python3 -B scripts/read_session.py <path> --mode full --max-content 0
+pi-session <path> --mode full --offset 3 --limit 5
+pi-session <path> --mode full --max-content 0
 ```
 
 Follow subagent session/artifact paths when relevant to the requested analysis. Do not treat child results as proof without inspecting their evidence.

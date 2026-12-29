@@ -1,0 +1,61 @@
+#!/bin/bash
+set -euo pipefail
+
+fail() {
+  printf 'pi-session installer: %s\n' "$*" >&2
+  exit 1
+}
+
+release=v0.2.0
+repo=github.com/Attamusc/pi-session
+case "$(uname -s):$(uname -m)" in
+  Linux:x86_64)
+    asset=pi-session-linux-amd64
+    sha256=65caed7c3af84ff5bde923993ccb3b3f4a25a7be88487e9685f89359fa805ad0
+    checksum=(sha256sum)
+    rename=(mv -fT)
+    ;;
+  Darwin:arm64)
+    asset=pi-session-darwin-arm64
+    sha256=3f76f09b74d41532ccf08cbd14a8948b6b17f16f0cf9dc06b8bff0109c2cc6a1
+    checksum=(shasum -a 256)
+    rename=(mv -fh)
+    ;;
+  *) fail 'unsupported platform' ;;
+esac
+[[ $sha256 =~ ^[a-f0-9]{64}$ ]] || fail "no published SHA256 pin for $release/$asset"
+
+matches_pin() {
+  local digest
+  digest=$("${checksum[@]}" < "$1") || return 1
+  [[ ${digest%% *} == "$sha256" ]]
+}
+
+dir="$HOME/.local/bin"
+dest="$dir/pi-session"
+for parent in "$HOME/.local" "$dir"; do
+  [[ ! -L $parent && ( ! -e $parent || -d $parent ) ]] || fail "unsafe install directory: $parent"
+done
+check_destination() {
+  [[ ! -L $dest && ( ! -e $dest || -f $dest ) ]] || fail "unsafe install destination: $dest"
+}
+check_destination
+if [[ -f $dest && -x $dest ]] && matches_pin "$dest"; then
+  printf 'pi-session %s is already installed and verified.\n' "$release"
+  exit 0
+fi
+
+command -v gh >/dev/null || fail 'GitHub CLI (gh) is required'
+mkdir -p -- "$dir"
+stage=$(mktemp -d "$dir/.pi-session.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+GH_PROMPT_DISABLED=1 gh release download "$release" --repo "$repo" --pattern "$asset" --dir "$stage"
+download="$stage/$asset"
+[[ -f $download && ! -L $download ]] && matches_pin "$download" || fail "SHA256 verification failed for $release/$asset"
+chmod 0755 "$download"
+check_destination
+"${rename[@]}" -- "$download" "$dest"
+printf 'Installed and verified pi-session %s at %s\n' "$release" "$dest"

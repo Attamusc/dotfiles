@@ -2,11 +2,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 
-const reader = resolve(dirname(fileURLToPath(import.meta.url)), "../skills/session-reader/scripts/read_session.py");
 const temp = mkdtempSync(join(tmpdir(), "session-analysis-"));
 test.after(() => rmSync(temp, { recursive: true, force: true }));
 const largeResult = "RESULT_BODY_" + "x".repeat(17000) + "_RESULT_END";
@@ -31,7 +29,7 @@ const records = [
 const path = join(temp, "synthetic.jsonl");
 writeFileSync(path, records.map(JSON.stringify).join("\n") + "\n");
 function run(mode, ...args) {
-  return spawnSync("python3", ["-B", reader, path, "--mode", mode, ...args], { encoding: "utf8", maxBuffer: 1024 * 1024 });
+  return spawnSync("pi-session", [path, "--mode", mode, ...args], { encoding: "utf8", maxBuffer: 1024 * 1024 });
 }
 
 test("overview shows metadata, configuration changes, costs and turns without root or leaf", () => {
@@ -82,13 +80,13 @@ test("history analysis includes both branches without automatic redaction", () =
     { type: "message", id: "left", parentId: "root", message: { role: "assistant", content: "LEFT_BRANCH" } },
     { type: "message", id: "right", parentId: "root", message: { role: "assistant", content: "RIGHT_BRANCH" } },
   ].map(JSON.stringify).join("\n") + "\n");
-  const result = spawnSync("python3", ["-B", reader, branched, "--mode", "full"], { encoding: "utf8" });
+  const result = spawnSync("pi-session", [branched, "--mode", "full"], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /PASSWORD=synthetic-value.*LANG=C.*PWD=\/synthetic.*LEFT_BRANCH.*RIGHT_BRANCH/s);
   assert.doesNotMatch(result.stdout, /REDACTED|environment dump omitted/);
 });
 test("missing file returns nonzero with diagnostic", () => {
-  const result = spawnSync("python3", ["-B", reader, join(temp, "absent.jsonl")], { encoding: "utf8" });
+  const result = spawnSync("pi-session", [join(temp, "absent.jsonl")], { encoding: "utf8" });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /not found/i);
 });
