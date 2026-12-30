@@ -83,7 +83,7 @@ expected_packages=[
     "git:github.com/Attamusc/pi-television@eda8453fab02b88aa9cff04baf570e5a8741a8e7",
     "git:github.com/Attamusc/pi-lsp@9d26e3364cc1483f5556eba87fdf83157ac3dbe0",
     "git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48",
-    "git:github.com/Attamusc/pi-goals@0113bc279af42074584d02b6263dfeb8dd1d71d3",
+    "git:github.com/Attamusc/pi-goals@9bed238e9d2cb85005b446dbb71ebcd9a33eb735",
 ]
 assert settings["packages"] == expected_packages
 assert settings["extensions"] == []

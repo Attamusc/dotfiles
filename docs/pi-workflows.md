@@ -39,7 +39,7 @@ optional follow-up ideas do not make that outcome incomplete.
 
 ## Pi Goals
 
-The public Pi settings pin `git:github.com/Attamusc/pi-goals@0113bc279af42074584d02b6263dfeb8dd1d71d3`.
+The public Pi settings pin `git:github.com/Attamusc/pi-goals@9bed238e9d2cb85005b446dbb71ebcd9a33eb735`.
 Remove any direct Pi Goals entry from private `extensions` before switching.
 Don't add a second package or pass `-e`.
 
@@ -49,7 +49,7 @@ using your checkout directory, not its entry file:
 ```json
 {
   "packageSourceOverrides": {
-    "git:github.com/Attamusc/pi-goals@0113bc279af42074584d02b6263dfeb8dd1d71d3": "~/projects/github.com/attamusc/pi-goals"
+    "git:github.com/Attamusc/pi-goals@9bed238e9d2cb85005b446dbb71ebcd9a33eb735": "~/projects/github.com/attamusc/pi-goals"
   }
 }
 ```
@@ -58,9 +58,11 @@ The override replaces the exact pin in place. Update its key when the pin
 changes or remove the mapping to restore the managed package. Start a fresh
 Pi session after switching sources and check that `/goal` appears once.
 
-- “Let's start a goal loop for that” and “Run the tests, then initiate a goal
-  loop to make them pass” let Pi call `start_goal` once in the same run.
-  Setup tools can run first. New input or settlement expires the request.
+- The driving agent interprets conversational requests without a separate
+  classifier. It can call `start_goal` after setup, or `resume_goal` or
+  `clear_goal` for a paused, blocked or stalled goal. Each fresh user turn
+  permits one successful change. New input or settlement expires the request.
+  Use slash commands when you want deterministic control.
 - `/goal --check npm test` requires that exact Bash command to succeed on an
   unchanged Git worktree. Use a command that is safe to repeat.
 - `/goal --check npm test :: Fix the failure without weakening assertions`
