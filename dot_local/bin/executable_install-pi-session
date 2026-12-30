@@ -6,18 +6,18 @@ fail() {
   exit 1
 }
 
-release=v0.4.0
+release=v0.5.0
 repo=github.com/Attamusc/pi-session
 case "$(uname -s):$(uname -m)" in
   Linux:x86_64)
     asset=pi-session-linux-amd64
-    sha256=2a5a347eed94241f22d473c7a4b65cea1656819c6e9e0f92dc0304aaf538cab3
+    sha256=818ce667d99efdaec4600f1aec9d89fc38cb45a9bdcb0fd6a594b603741a0d93
     checksum=(sha256sum)
     rename=(mv -fT)
     ;;
   Darwin:arm64)
     asset=pi-session-darwin-arm64
-    sha256=43d6f893d108e8c904e07170efe86f2967ceb9a843399b777f6df1773f8437d9
+    sha256=de48770d9e195920c7cbec1c5b6984e8000d42c0e4196c8c6388a362b03f5cfb
     checksum=(shasum -a 256)
     rename=(mv -fh)
     ;;

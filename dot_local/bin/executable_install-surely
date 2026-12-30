@@ -5,19 +5,19 @@ umask 077
 fail() { printf 'surely installer: %s\n' "$*" >&2; exit 1; }
 
 [[ $# == 0 || ( $# == 1 && $1 == --verify ) ]] || fail 'usage: install-surely [--verify]'
-release=v0.2.0
+release=v0.3.1
 repo=github.com/Attamusc/surely
 adapter_sha=e2c630b28ca0d763755d53f42b24837e4aacb4d576b17152e61de29b2bdcd75e
 case "$(uname -s):$(uname -m)" in
   Linux:x86_64)
     asset=surely-linux-amd64
-    binary_sha=c46e06de4515bef69fe87a895da3732b526b7456bd202d52b26b7b08e9712c8f
+    binary_sha=dcfbf18dfafc3816b22882377f546072b0d3bfe933715c0f01827232181231b3
     checksum=(sha256sum)
     rename=(mv -fT)
     ;;
   Darwin:arm64)
     asset=surely-darwin-arm64
-    binary_sha=65c7ad17424b5f5518cf2781cf390880c8c7035f5a0d5afac7c1d007a4f4eb26
+    binary_sha=0e755b4646c746e8f92490a485e252e30d63d1c37d7e17ff73acc6b109db5b37
     checksum=(shasum -a 256)
     rename=(/bin/mv -fh)
     ;;

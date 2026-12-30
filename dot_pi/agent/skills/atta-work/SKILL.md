@@ -20,7 +20,7 @@ An idle `$atta-task` or `$atta-push` request grants that saved entry once. Ordin
 
 ## Local maintenance pilot
 
-For a personal maintenance fix only, if `~/.local/state/surely/pilot-v0.2.0/ACTIVE.md` exists, read it before preparing verification evidence. This is a bounded ten-task Surely pilot, not permission to run extra commands, access private data, or weaken checks. Skip employer work, untrusted projects and tasks outside its scope. No marker means no pilot.
+For a personal maintenance fix only, if `~/.local/state/surely/pilot-v0.3.1/ACTIVE.md` exists, read it before preparing verification evidence. This is a bounded ten-task Surely pilot, not permission to run extra commands, access private data, or weaken checks. Skip employer work, untrusted projects and tasks outside its scope. No marker means no pilot.
 
 ## Assign roles and finish criteria
 

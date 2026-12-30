@@ -15,7 +15,7 @@ class SurelyInstall(unittest.TestCase):
         self.bin = self.home / '.local/bin'
         self.bin.mkdir(parents=True)
         self.link = self.bin / 'surely'
-        self.pair = self.home / '.local/share/surely/v0.2.0'
+        self.pair = self.home / '.local/share/surely/v0.3.1'
         source = (Path(__file__).resolve().parents[1] / 'dot_local/bin/executable_install-surely').read_text()
         for name in ['binary', 'adapter']:
             digest = hashlib.sha256(name.encode()).hexdigest()
@@ -26,7 +26,7 @@ class SurelyInstall(unittest.TestCase):
         self.gh = self.bin / 'gh'
         self.gh.write_text("""#!/bin/bash
 set -eu
-[[ $GH_PROMPT_DISABLED == 1 && $3 == v0.2.0 && $5 == github.com/Attamusc/surely ]]
+[[ $GH_PROMPT_DISABLED == 1 && $3 == v0.3.1 && $5 == github.com/Attamusc/surely ]]
 [[ $9 == capture.bash && ${10} == --dir ]]
 printf %s "$BINARY" > "${11}/$7"
 printf %s "$ADAPTER" > "${11}/$9"
@@ -76,7 +76,7 @@ printf %s "$ADAPTER" > "${11}/$9"
         self.assertFalse((self.home / 'surely').exists())
 
     def test_managed_upgrade_and_corrupt_pair(self):
-        self.link.symlink_to(self.pair.parent / 'v0.1.0/surely')
+        self.link.symlink_to(self.pair.parent / 'v0.2.0/surely')
         self.assertEqual(self.install(), 0)
         self.assertEqual(self.link.readlink(), self.pair / 'surely')
         self.link.write_text('corrupt')
