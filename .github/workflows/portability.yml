@@ -17,7 +17,7 @@
   "jobs": {
     "check": {
       "name": "Check repository contracts",
-      "runs-on": "ubuntu-latest",
+      "runs-on": "ubuntu-24.04",
       "timeout-minutes": 10,
       "steps": [
         {
@@ -26,7 +26,7 @@
         },
         {
           "name": "Install checker dependencies",
-          "run": "sudo apt-get update\nsudo apt-get install --yes zsh\nsh -c \"$(curl -fsLS https://get.chezmoi.io)\" -- -b \"$HOME/.local/bin\"\necho \"$HOME/.local/bin\" >>\"$GITHUB_PATH\""
+          "run": "sudo apt-get update\nsudo apt-get install --yes zsh\nbash .github/scripts/install-chezmoi.sh"
         },
         {
           "name": "Check portability contracts",
