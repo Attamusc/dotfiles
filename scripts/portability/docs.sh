@@ -82,7 +82,7 @@ ci_contract_matches() {
     (.jobs | keys) == ["check"] and
     (.jobs.check | keys | sort) == ["name", "runs-on", "steps", "timeout-minutes"] and
     .jobs.check.name == "Check repository contracts" and
-    .jobs.check["runs-on"] == "ubuntu-latest" and
+    .jobs.check["runs-on"] == "ubuntu-24.04" and
     .jobs.check["timeout-minutes"] == 10 and
     (.jobs.check.steps | length) == 3 and
     .jobs.check.steps[0] == {
@@ -93,8 +93,7 @@ ci_contract_matches() {
     (.jobs.check.steps[1].run | split("\n")) == [
       "sudo apt-get update",
       "sudo apt-get install --yes zsh",
-      "sh -c \"$(curl -fsLS https://get.chezmoi.io)\" -- -b \"$HOME/.local/bin\"",
-      "echo \"$HOME/.local/bin\" >>\"$GITHUB_PATH\""
+      "bash .github/scripts/install-chezmoi.sh"
     ] and
     .jobs.check.steps[2] == {
       "name": "Check portability contracts",
@@ -125,6 +124,11 @@ check_ci_contract() {
   jq '.jobs.check.steps[2].run = "chezmoi --source . apply"' "$workflow" >"$probe"
   ! ci_contract_matches "$probe" || fail "CI contract permits alternate apply syntax"
 
+  jq -e '
+    .jobs.check["runs-on"] == "ubuntu-24.04" and
+    (.jobs.check.steps[2].run | split("\n")[1]) == "bash .github/scripts/install-chezmoi.sh"
+  ' "$PUBLIC_SOURCE/.github/workflows/claude-config.yml" >/dev/null || fail "Claude CI bootstrap drift"
+  bash "$PUBLIC_SOURCE/tests/portability/test-ci-bootstrap.sh"
   printf 'ok: focused portability CI contract\n'
 }
 
