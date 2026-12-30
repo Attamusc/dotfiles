@@ -375,8 +375,13 @@ export function validateReport(source, definitionSource) {
     if (!["not-required", "complete", "incomplete"].includes(status)) errors.push(`${id}: invalid cleanup status`);
     const declared = definitions.find(x => x.id === id)?.fields.Cleanup;
     if (declared !== undefined && required !== declared) errors.push(`${id}: cleanup requirement must match definition`);
-    if (required === "none" && status !== "not-required" || required !== "none" && status === "not-required") errors.push(`${id}: cleanup requirement contradicts status`);
     const result = results.find(r => r[0] === id);
+    const neverStarted = ["skipped", "unsupported"].includes(result?.[1]) && result[2] === "unverified"
+      && detail === result[3].split(/\s/)[0]
+      && evidenceDetails.get(detail) === "check never started; no owned state or process created";
+    if (required === "none" ? status !== "not-required" : status === "not-required" && !neverStarted) {
+      errors.push(`${id}: cleanup requirement contradicts status`);
+    }
     if (required !== "none" && status === "incomplete" && result?.[1] !== "error") errors.push(`${id}: incomplete cleanup requires result status error`);
     if (required !== "none" && status === "complete") {
       const proof = evidenceDetails.get(detail) ?? detail;

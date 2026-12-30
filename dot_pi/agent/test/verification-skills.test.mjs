@@ -587,6 +587,31 @@ test("additional checks consume actual positive identifier gaps", async () => {
   assert.notDeepEqual(validateReport(withGapThenTail.replace("CHECK-2 and CHECK-4", "CHECK-2_suffix and CHECK-4_suffix"), definition), []);
 });
 
+test("never-started checks retain their cleanup requirement without claiming cleanup ran", async () => {
+  const valid = await read("valid-report.md");
+  const definition = (await read("valid-definition/SKILL.md")).replace(
+    "- Requires: node\n- Command: `node scripts/", "- Requires: node, fixture\n- Command: `node scripts/");
+  for (const status of ["skipped", "unsupported"]) {
+    const missing = status === "unsupported";
+    const reason = missing ? "fixture unavailable" : "approval declined";
+    const proof = "check never started; no owned state or process created";
+    const report = valid
+      .replace("| node | available", `| fixture | ${missing ? "unavailable" : "available"} | capability probe |\n| node | available`)
+      .replace("| CHECK-2 | pass | observed | EVIDENCE-3 direct file observation |", `| CHECK-2 | ${status} | unverified | EVIDENCE-3 |`)
+      .replace(/^\| EVIDENCE-3 .*$/m, `| EVIDENCE-3 | preflight | ${proof} |`)
+      .replace(/^\| EVIDENCE-4 .*\n/m, "")
+      .replace("| complete | EVIDENCE-4 |", "| not-required | EVIDENCE-3 |")
+      .replace("- None.", `- CHECK-2 not run because ${reason}.`)
+      .replace(/^PASS —.*$/m, `INCOMPLETE — CHECK-2 ${status}.`);
+    assert.deepEqual(validateReport(report, definition), []);
+    for (const bad of [report.replace(proof, "unknown"), report.replace("INCOMPLETE —", "PASS —"),
+      report.replace("| not-required | EVIDENCE-3 |", "| not-required | EVIDENCE-2 |"),
+      report.replace(`| ${status} | unverified |`, "| error | unverified |")]) {
+      assert.notDeepEqual(validateReport(bad, definition), []);
+    }
+  }
+});
+
 test("required incomplete cleanup forces ERROR and INCOMPLETE", async () => {
   const valid = await read("valid-report.md");
   const definition = await read("valid-definition/SKILL.md");

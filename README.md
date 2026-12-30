@@ -303,6 +303,13 @@ Run the non-mutating repository contract check first:
 scripts/check-portability.sh
 ```
 
+For a focused check, run `scripts/check-portability.sh --list` and pass one
+name, for example `scripts/check-portability.sh packages`. Each contract uses
+an isolated public source. Run the command without arguments for the complete
+CI suite, including both platforms and fresh shell startup. After changing
+the runner, use `python3 -B tests/portability/test-contract-selection.py`
+to compare focused and aggregate output and check failure handling.
+
 Then inspect managed host changes:
 
 ```sh

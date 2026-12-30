@@ -15,16 +15,15 @@ This skill adapts Cursor Team Kit's `verify-this` skill into the verification fr
 ## Ownership
 
 - `verify-this` is the sole owner of general verification orchestration, manifest closure, evidence grading, the canonical Markdown report, and its verdict.
-- Project `.agents/skills/verify-<scope>/SKILL.md` definitions own project-specific checks.
+- Optional project `.agents/skills/verify-<scope>/SKILL.md` definitions supply durable project check values. Without one, `verify-this` selects scoped, repository-evidenced checks in a temporary manifest outside the repository.
 - `blast-radius` owns impact analysis; `control-cli` and its selected existing host capability own execution and lifecycle control.
 - `verify-integration`, `tdd`, `github`, and `playwright-cli` retain their specialized methods and capabilities.
 
 ## Local deviations
 
-- Added an opt-in reference for standalone Surely capture through the existing shell owner. Packets have no verdict authority.
-
-- Replaced the upstream baseline/treatment-only workflow with a definition-driven, bounded check manifest that supports changes, claims, features, commands, and integrations.
-- Added selection and validation of one trusted project verification definition. Missing definitions permit only repository-evidenced generic checks and force an incomplete-coverage verdict.
+- Added optional Surely discovery and drafting as inputs to manifest review, separate from the opt-in standalone capture protocol through the existing shell owner. Drafts carry no execution approval and packets have no verdict authority.
+- Replaced the upstream baseline/treatment-only workflow with a bounded check manifest that supports changes, claims, features, commands, and integrations.
+- Added validation of one trusted project definition or a temporary canonical manifest based on repository and CI evidence. An explicit scoped coverage judgment is required either way; required unknowns prevent a pass.
 - Delegated affected-scope analysis to `blast-radius`, live execution to `control-cli`, and contract comparison to `verify-integration` rather than duplicating those capabilities. New workstation checks use Rex on macOS and Fedora; existing sessions stay with their actual host.
 - Added explicit safety classes, host capabilities, timeouts or stopping conditions, pass signals, failure interpretations, evidence retention, and cleanup obligations before execution.
 - Replaced the upstream three-verdict text format with the canonical Markdown report and `PASS`, `FAIL`, or `INCOMPLETE` semantics.

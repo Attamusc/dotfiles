@@ -37,7 +37,10 @@ pi-session <path> --mode overview
 | `subagents` | Legacy delegation results, usage, and session/artifact paths |
 | `activity` | Counts of tool calls, nested errors, launches, completion conflicts and capture gaps |
 | `friction` | Repeated workspace trust refusals by exact role and absolute cwd, plus coverage gaps |
+| `context` | Repeated reads, large tool responses before compaction, and context before the first edit or write |
 | `usage` | Whole-session token totals, cache reads and writes, peak request context, elapsed time, and model changes |
+
+Use `pi-session <path> --mode context` on a linear v3 history. It reports aggregates, not file contents. Compare one explicitly authorized second file with `--context-child <path>`; no recorded links are followed. Equal responses do not prove wasted effort or unchanged files, and a recorded edit request need not have succeeded.
 
 Use `pi-session <path> --mode friction` for aggregate direct-call retry signals. A matching start breaks the streak. Missing identities, broken history and nested calls limit coverage. A repeat does not establish wasted work. No child sessions are opened.
 
