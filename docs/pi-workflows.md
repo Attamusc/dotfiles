@@ -1,15 +1,14 @@
 # Pi workflows
 
 The managed package source is pinned exactly as
-`git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48`.
+`git:github.com/Attamusc/pi-workflows@8f7ba9c04a1aa3753c620a814c4eaf99043aea6b`.
 Host package reconciliation and fresh-Pi smoke are separate gates. The pin
 in source does not establish whether a particular host has activated it.
 
 ## Atta ordinary-work route
 
 `atta-work` is the default skill for investigations, recurring deliverables, POCs,
-features and fixes. It uses direct Pi work or the existing visible Herdr subagent
-lane; it does not require a separate planner/todo activation. Explicit planning,
+features and fixes. It selects direct work, available trusted automatic recipes or existing visible collaboration; it does not require a separate planner/todo activation. Explicit planning,
 approved todo work and general reviewer/validator contracts remain available.
 The five phase roles are `evidence`, `maker`, `checker`, `judge` and `prose-checker`.
 The existing specialist skills, packages, MCP configuration and private settings
@@ -20,8 +19,7 @@ model and provider. The five phase agents and the saved Opus/Luna comparison
 use the machine’s `gpt` and `claude` provider mapping. Missing authentication
 blocks that route; it does not trigger a provider switch.
 
-Saved recipes are a separate optional headless lane, not a bridge to visible
-children. `atta-task` accepts structured intent/acceptance; raw task text means
+Saved recipes run headlessly, separately from visible children. `atta-task` accepts structured intent/acceptance; raw task text means
 investigation. Recurring work needs an accepted reference and named domain skill.
 `atta-push` handles an existing PR, not initial PR creation; APPROVE and no-merge
 boundaries remain. New sources are untrusted until their exact versions receive
@@ -36,6 +34,53 @@ and outcome reports do not provide OS containment or a hard dollar guarantee.
 An execution success without a valid completed task outcome remains partial.
 Ordinary investigation may finish with useful evidence and human next checks;
 optional follow-up ideas do not make that outcome incomplete.
+
+### Implementation handoff and ten-task pilot
+
+The skill handles trivial edits directly. For a scoped feature or fix that
+benefits from independent checks, it can select `user/atta-task` and pass the
+same JSON as the explicit example below. Use `established` for the normal
+maker loop or `open` to compare alternatives first. Run one writer per workspace. Wait for the completion report before starting another edit, including direct edits. This is operator guidance, not a lock.
+
+Approve the reviewed version with `/workflows trust approve user/atta-task`.
+This lets Pi select it automatically without per-run approval. Revoke with
+`/workflows trust revoke user/atta-task`.
+
+To force the implementation route explicitly, for example in a disposable
+fixture with an existing parser and tests:
+
+```text
+/atta-task {"intent":"implement","design":"established","task":"Reject empty input in the fixture parser","acceptance":["Empty input returns an error","Existing valid inputs still parse","Run the parser tests"]}
+```
+
+After `task_outcome`, the maker returns one JSON object as its entire final message (6,000 characters maximum):
+`{"revision":1,"paths":["src/parser.ts"],"evidence":"node --test: exit 0, 3 passed","delta":"Reject empty input"}`.
+On repair, cite the finding phases in the delta. Paths are workspace-relative
+claims, not access grants. Revision numbers count writer passes, not Git hashes.
+The request supplies acceptance; if omitted, the task itself is the criterion.
+
+The checker, judge and prose checker each report fresh evidence on every pass.
+The Pi checker reports through task_outcome. Judge and prose-checker use a
+runner-neutral answer, e.g. `{"verdict":"completed","proof":"..."}`, with
+completed, needs-fix, blocked or incomplete verdicts. The Opus alternative is a
+separate judge invocation. A native Claude phase uses the restricted role,
+not a model override, and never synthesizes a Pi tool result.
+A `needs-fix` response must be one JSON object with string fields `location`, `expected`
+and `observed`. The recipe attaches the phase ID and gives the maker only the
+latest findings to address. Each rechecker gets its own previous proof when
+bounded, never a cached pass. Rerun mandatory and affected checks. Explain why
+unaffected optional evidence still applies. The report keeps `handoffs` and
+raw phase `history`; neither a well-formed packet nor a successful process proves
+correctness. A malformed packet, blocked check or exhausted second repair leaves
+a partial result. The $8 and 40,000 output-token gates stop new phases, not work already in flight. Preserve work and reconcile before retrying. No auto-integration.
+
+After source review and activation, sample the next ten authorized, independent
+implementation tasks. Use the existing run reports, not a new tracker. For each,
+note first-pass acceptance, requests for missing evidence, repairs tied to findings,
+checks repeated without a relevant change, missed required checks, elapsed time
+and reported cost. Include partial runs and mark unavailable samples unknown.
+Compare with similar direct handoffs; don't infer quality from routing counts.
+Investigate any missed required check before widening use. Do not replace independent reviewer/validator gates.
 
 ## Pi Goals
 
@@ -151,11 +196,34 @@ invokes Git, jj, hooks, fsmonitor, filters or another repository-configured prog
 trust; its intended read-tool pass is not universal read-only containment or live
 query authorization. `resume-status` remains explicit and status-only because VCS
 status can execute repository-configured programs; it never resumes work.
+It sends only VCS status and an optional explicit workspace text handoff to
+one tool-free scout. It does not discover tracker records or sessions.
+Treat the status as evidence, not permission to mutate files.
+Before approving `resume-status`, `report-validate` or `verify-claims` on
+another machine, confirm the paired runtime turns `tools: []` into
+`--no-tools`. An older engine can silently inherit default tools. A source
+typecheck against a package pin does not test the actual child launch.
+
+`deep-review` captures a single bounded text patch (12 changes, 80 KiB total).
+Each judge task including rubric and scope must fit 56 KiB, leaving 4 KiB
+for native instructions. An oversized task stops review before fan-out.
+Oversized synthesis retains the per-file notes without a verdict.
+No argument compares committed HEAD with its branch base. `HEAD` or another
+single Git revision compares that commit with tracked working files, excluding
+untracked files, submodule dirt and clean filters. `A..B` uses both commits;
+`A...B` starts at their merge base. `jj:REV` uses jj's recorded change without
+snapshotting the worktree. Reviewers receive the captured hunks, rename and
+deletion evidence, not instructions to reopen current files. The report
+identifies the endpoints and patch hash. Empty comparisons are not approvals.
+
+Chezmoi embeds `iterate-pr` in `atta-push` at render time. The approved
+entrypoint covers both sets of bytes and loads without sibling files. Missing
+pass usage stops iteration without inferring zero spend.
 
 | Workflow | Disposition | Invocation / boundary |
 |---|---|---|
-| `atta-investigate` | Atta | automatic-eligible after exact-source trust; bounded repository evidence, intended read tool; no live-query grant |
-| `atta-task` | Atta | explicit; one writer, task-outcome checks, at most two concrete implementation fix passes; no integration/push/merge |
+| `atta-investigate` | Atta | automatic; bounded repository evidence, intended read tool; no live-query grant |
+| `atta-task` | Atta | automatic; one writer, task-outcome checks, at most two concrete implementation fix passes; no integration/push/merge |
 | `atta-push` | Atta | explicit; existing-PR composition of `iterate-pr`, APPROVE before effects; never merge |
 | `deep-review` | retained | explicit; bounded read-only review |
 | `diagnose-and-fix` | deferred | Package isolation exposes mutable jj identities and cannot guarantee that reviewed bytes equal integrated bytes. Use the `diagnosing-bugs` skill directly. |
@@ -172,22 +240,65 @@ No retained workflow calls package isolation, integration, or isolation cleanup.
 `iterate-pr` preserves its approval boundary before network, credential, commit,
 push, or reply effects. Denial leaves the invoking tree unchanged.
 
-## Pi-only workflow guard and staged native roles
+## Checking reports and claims in another repository
+
+Run these personal commands from a repository root. No project recipe copy is
+needed. Review what the model will receive before approving a run: the report
+and linked files, or document claims and relevant repository evidence. Use only
+material appropriate for the selected providers.
+
+- `/report-validate reports/weekly.md` compares the report with local artifacts
+  linked using inline Markdown, e.g. `[results](data/counts.csv)` relative to
+  the report. Use self-contained evidence with explicit figures and units.
+  No Git status or remote links are fetched. One scout gets the supplied text,
+  no tools. Limits: 20 local links, 64 KiB per file, 256 KiB total, 96 KiB for
+  the serialized task including instructions. Automatic eligibility requires
+  exact-version trust; use **Run once** for an explicit trial instead.
+- `/verify-claims docs/claims.md` extracts verbatim assertions from up to
+  48 KiB of text, checks up to eight against a repository manifest of at most
+  160 files, then asks the configured judge for independent citations. With
+  native Claude, use a persistent Pi session in Rex and an already trusted
+  Claude workspace. Review omissions, qualifiers and quoted lines, not just
+  the overall grade. A matching quote does not prove the interpretation.
+
+For report validation, `INVALID` means a completed check identified a problem
+such as a missing file, stale figure or instruction to manipulate the result.
+`NEEDS_EVIDENCE` means the evidence is insufficient, including when no local
+artifact was linked. A partial result with no verdict means validation did not
+complete. `VALID` is a model assessment checked against supplied excerpts,
+not proof of the current checkout or arbitrary calculations.
+
+**Runtime requirement:** both recipes use `tools: []`. Use a paired Workflows
+and Conductor runtime verified to launch Pi with `--no-tools` (tested locally
+at `2274813` and `ccdd567`). Do not approve either on the older public pins:
+an empty list there can enable default tools. Trust is local and does not
+transfer to another machine.
+
+## Conductor execution and the Pi-only guard
+
+The personal profile pairs Workflows with Conductor execution v1.
+Current-workspace saved jobs require exactly one session provider. Upgrade
+both packages together and restart Pi before using saved recipes. Profiles
+without a provider cannot dispatch these jobs. Dynamic, explicitly isolated
+and interactive execution retain the Pi-only guard.
 
 The isolated contract-2 workflow source preserves parsed runner/CLI intent and
 canonical origin through discovery and rejects foreign transports before Pi
 spawn. Under scope `both`, project Pi shadows of trusted native roles and foreign
 CLI user roles fail before precedence can hide them, including complete user
-roles. Ordinary Pi overrides and explicit `cli: pi` remain. This is a Pi-only
-workflow guard, not a foreign workflow executor or budget transfer. Changing the
+roles. Ordinary Pi overrides and explicit `cli: pi` remain. This is a
+Pi-only workflow guard, not a foreign workflow executor or budget transfer. Changing the
 managed source pin does not reconcile an already running host installation.
 
 Common delegation guidance uses definition defaults for runner, model, thinking
 and permissions. Existing saved recipes retain intentional Pi-only phase
 model/tool overrides; unsupported Copilot controls are rejected, not dropped.
 Ordinary reviewer/validator names inherit machine-selected profiles: public Pi
-defaults or private native Claude. Saved Pi-only review workflows bind the
-explicit `workflow-reviewer` role.
+defaults or private native Claude. The explicit history-mining recipe retains
+the Pi-only `workflow-reviewer` role. Structural review, investigation challenge
+and pattern classification use `judge` without model or tool overrides. A
+native selection requires the paired Conductor runtime and existing workspace
+trust. Do not deploy these recipes on an older Pi-only host.
 
 Opt-in `worker-copilot` and `worker-copilot-readonly` templates live only under
 `.chezmoitemplates/native-agent-definitions/` and are never emitted into discovery

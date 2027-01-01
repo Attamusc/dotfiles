@@ -71,10 +71,11 @@ export default async function (wf: WorkflowContext) {
     const protocol = result.ok ? parseProtocol(result.output) : null;
     const status = protocol?.status ?? null;
     const repeatedFailure = status === "FAILING" && protocol?.signature === previousFailureSignature;
-    const record = { pass, status: status ?? "unknown", failureSignature: protocol?.signature, repeatedFailure, ok: result.ok, model: result.model ?? "unknown", stopReason: result.stopReason, error: result.errorMessage, turns: result.usage.turns, inputTokens: result.usage.input, outputTokens: result.usage.output, cacheReadTokens: result.usage.cacheRead, cacheWriteTokens: result.usage.cacheWrite, contextTokens: result.usage.contextTokens, cost: result.usage.cost };
+    const record = { pass, status: status ?? "unknown", failureSignature: protocol?.signature, repeatedFailure, ok: result.ok, model: result.model ?? "unknown", stopReason: result.stopReason, error: result.errorMessage, turns: result.usage?.turns ?? null, inputTokens: result.usage?.input ?? null, outputTokens: result.usage?.output ?? null, cacheReadTokens: result.usage?.cacheRead ?? null, cacheWriteTokens: result.usage?.cacheWrite ?? null, contextTokens: result.usage?.contextTokens ?? null, cost: result.usage?.cost ?? null };
     passes.push(record);
     wf.checkpoint(`pass-${pass}`, record);
     if (!result.ok) return wf.report({ done: false, reason: "agent pass failed", repository: repo, pr, pass, detail: result.errorMessage, history: passes, usageTotal: wf.usage() });
+    if (!result.usage) return wf.report({ done: false, partial: true, reason: "Missing pass usage; budget cannot be verified", repository: repo, pr, pass, history: passes, usageTotal: wf.usage() });
     if (!status) return wf.report({ done: false, reason: "malformed or missing final status", repository: repo, pr, pass, lastOutput: result.output, history: passes, usageTotal: wf.usage() });
     if (status === "GREEN") return wf.report({ done: true, reason: "CI green", repository: repo, pr, passes: pass, history: passes, usageTotal: wf.usage() });
     if (repeatedFailure) return wf.report({ done: false, reason: "BLOCKED: same actionable failure repeated twice", repository: repo, pr, passes: pass, history: passes, lastOutput: result.output, usageTotal: wf.usage() });

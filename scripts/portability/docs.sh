@@ -43,7 +43,7 @@ check_documentation_contract() {
     fail "smoke guidance starts a nested login shell that Fedora clears on exit"
   fi
   for required in \
-    'git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48' \
+    'git:github.com/Attamusc/pi-workflows@8f7ba9c04a1aa3753c620a814c4eaf99043aea6b' \
     'trusted in-process' \
     'Dynamic source alone' \
     'Node 24' \

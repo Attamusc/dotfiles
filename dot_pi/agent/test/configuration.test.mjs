@@ -246,13 +246,15 @@ test("agents declare effort unless the delegated harness owns it", () => {
 test("fleet routes GPT producers to independent Claude reviewers", () => {
   const providers = modelProviders();
   const solModel = "gpt-6.2-sol";
-  const privatePlannerPath = join(sourceTreeRoot, ".data-private", "pi", "agent", "planner.json");
-  const plannerModel = runningFromSource && existsSync(privatePlannerPath)
-    ? JSON.parse(readFileSync(privatePlannerPath, "utf8")).model || solModel
-    : solModel;
+  function selectedModel(role) {
+    const path = join(sourceTreeRoot, ".data-private", "pi", "agent", role + ".json");
+    return runningFromSource && existsSync(path)
+      ? JSON.parse(readFileSync(path, "utf8")).model || solModel
+      : solModel;
+  }
   const expectedModels = {
     "adversarial-reviewer.md": `${providers.claude}/claude-opus-5.5`,
-    "planner.md": `${providers.gpt}/${plannerModel}`,
+    "planner.md": `${providers.gpt}/${selectedModel("planner")}`,
     "researcher.md": `${providers.gpt}/gpt-6.1-terra`,
     "reviewer.md": parseAgent("reviewer.md").runner === "claude" ? "opus" : `${providers.claude}/claude-opus-5.5`,
     "scout.md": `${providers.gpt}/gpt-6-luna`,
@@ -260,15 +262,15 @@ test("fleet routes GPT producers to independent Claude reviewers", () => {
     "worker.md": `${providers.gpt}/${solModel}`,
     "workflow-reviewer.md": `${providers.claude}/claude-opus-5.5`,
     "evidence.md": `${providers.gpt}/${solModel}`,
-    "maker.md": `${providers.gpt}/${solModel}`,
+    "maker.md": `${providers.gpt}/${selectedModel("maker")}`,
     "checker.md": `${providers.gpt}/${solModel}`,
-    "judge.md": `${providers.claude}/claude-opus-5.5`,
-    "prose-checker.md": `${providers.claude}/claude-opus-5.5`,
+    "judge.md": parseAgent("judge.md").runner === "claude" ? "opus" : `${providers.claude}/claude-opus-5.5`,
+    "prose-checker.md": parseAgent("prose-checker.md").runner === "claude" ? "opus" : `${providers.claude}/claude-opus-5.5`,
   };
 
   for (const [file, model] of Object.entries(expectedModels)) {
     const actual = parseAgent(file).model;
-    if (!runningFromSource && file === "planner.md") {
+    if (!runningFromSource && ["planner.md", "maker.md"].includes(file)) {
       // Applied copies cannot recover the private model selection. Exact defaults
       // and arbitrary overrides are checked by isolated portability renders.
       assert.match(actual, /^[^/\s]+\/[^/\s]+$/, file);

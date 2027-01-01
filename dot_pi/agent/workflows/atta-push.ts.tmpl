@@ -1,9 +1,9 @@
 // @description: Explicit PR publication/readiness lane composing authored iterate-pr; approval required; up to 6 passes/$6; never merge
 // @model-invocation: explicit
 // @args: <existing pull-request-number-or-url>
-import type { WorkflowContext } from "pi-workflows";
-// Compose the existing managed PR workflow; no nested controller.
-import iteratePr from "./iterate-pr.ts";
+// Inline the single approval owner so the trusted snapshot has no sibling imports.
+{{ $source := include "dot_pi/agent/workflows/iterate-pr.ts" -}}
+{{ regexReplaceAll "(?m)^// @[^\\n]*\\n" $source "" | replace "export default async function (" "async function iteratePr(" }}
 
 export default async function (wf: WorkflowContext) {
   if (!/^(?:[1-9]\d{0,9}|https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/[1-9]\d{0,9})$/.test(wf.args.trim())) {

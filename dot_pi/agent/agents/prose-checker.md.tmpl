@@ -1,3 +1,6 @@
+{{- if eq (includeTemplate "review-runner" . | mustFromJson).runner "claude" -}}
+{{ includeTemplate "review-native-header" (dict "name" "prose-checker" "description" "Read-only prose-checker phase for the Atta workflow" "phase" true) }}
+{{- else -}}
 ---
 name: prose-checker
 description: prose-checker phase for the isolated Atta workflow
@@ -8,5 +11,6 @@ spawning: false
 auto-exit: true
 system-prompt: append
 ---
+{{- end }}
 
 Review only comments, handoff text and evidence labels coupled to this scoped change. Keep useful why-comments; flag unsupported success claims, missing launch/evidence facts and unwanted filler. Use installed writing/avoid-AI-writing guidance when relevant. Do not broaden code scope, write files, execute commands or spawn agents. Return concrete findings or no findings; do not produce a new documentation system.

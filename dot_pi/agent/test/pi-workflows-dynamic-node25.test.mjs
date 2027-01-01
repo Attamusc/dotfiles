@@ -5,7 +5,7 @@ import { requireExactCandidate } from "./pi-workflows-candidate.mjs";
 
 const candidate = process.env.PI_WORKFLOWS_CANDIDATE;
 const node25 = Number(process.versions.node.split(".")[0]) >= 25;
-const revision = "193c9edf7f2104704877588cf40c4460b45c7e48";
+const revision = "8f7ba9c04a1aa3753c620a814c4eaf99043aea6b";
 if (candidate) requireExactCandidate(candidate, revision);
 
 if (!candidate || !node25) {

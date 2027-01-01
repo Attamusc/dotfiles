@@ -117,9 +117,11 @@ class ReviewRoles(unittest.TestCase):
         self.assertNotIn('fixture-provider', native.stdout)
 
     def test_workflow_bindings(self):
-        for name in ('deep-review', 'jungle-book', 'mine-workflows', 'resume-status'):
+        bindings = {'deep-review': 'judge', 'jungle-book': 'judge', 'investigate': 'judge',
+                    'mine-workflows': 'workflow-reviewer', 'resume-status': 'scout'}
+        for name, role in bindings.items():
             text = (ROOT / f'dot_pi/agent/workflows/{name}.ts').read_text()
-            self.assertIn('agent: "workflow-reviewer"', text)
+            self.assertIn(f'agent: "{role}"', text)
             self.assertNotIn('agent: "reviewer"', text)
 
 

@@ -11,13 +11,13 @@ import { runPackageCheck } from "../../../scripts/check-pi-workflows-package.mjs
 const root = resolve(import.meta.dirname, "../../..");
 const workflowsDir = join(root, "dot_pi/agent/workflows");
 const candidate = process.env.PI_WORKFLOWS_CANDIDATE;
-const revision = "193c9edf7f2104704877588cf40c4460b45c7e48";
+const revision = "8f7ba9c04a1aa3753c620a814c4eaf99043aea6b";
 const names = ["deep-review", "investigate", "iterate-pr", "jungle-book", "mine-workflows", "report-validate", "resume-status", "verify-claims"];
 const readOnly = ["deep-review", "investigate", "jungle-book", "mine-workflows", "report-validate", "resume-status", "verify-claims"];
 if (candidate) requireExactCandidate(candidate, revision);
 const managedPackage = `git:github.com/Attamusc/pi-workflows@${revision}`;
 
-async function source(name) { return readFile(join(workflowsDir, `${name}.ts${name === "atta-task" ? ".tmpl" : ""}`), "utf8"); }
+async function source(name) { return readFile(join(workflowsDir, `${name}.ts${["atta-task", "atta-push"].includes(name) ? ".tmpl" : ""}`), "utf8"); }
 function metadata(text, directive) { return text.match(new RegExp(`^// @${directive}: (.+)$`, "m"))?.[1]; }
 
 function result(output = "ok", ok = true) {
@@ -207,7 +207,8 @@ test("Atta entries have separate outcome, capability and publication contracts",
   const task = await source("atta-task");
   const investigation = await source("atta-investigate");
   const push = await source("atta-push");
-  assert.equal(metadata(task, "model-invocation"), "explicit");
+  assert.equal(metadata(task, "model-invocation"), "automatic");
+  assert.match(metadata(task, "args"), /"intent":"implement"/);
   assert.equal(metadata(push, "model-invocation"), "explicit");
   assert.equal(metadata(investigation, "model-invocation"), "automatic");
   assert.match(task, /taskOutcome: "observe"/);
@@ -217,7 +218,8 @@ test("Atta entries have separate outcome, capability and publication contracts",
   assert.match(investigation, /tools: \["read"\]/);
   assert.match(investigation, /done: r\.ok && valid/);
   assert.match(investigation, /not an OS sandbox/);
-  assert.match(push, /import iteratePr from "\.\/iterate-pr\.ts"/);
+  assert.match(push, /include "dot_pi\/agent\/workflows\/iterate-pr\.ts"/);
+  assert.doesNotMatch(push, /from "\.\//);
   assert.match(push, /return iteratePr\(composed\)/);
   assert.match(push, /Never merge or auto-merge/);
   assert.doesNotMatch([task, investigation, push].join("\n"), /isolate:\s*true|\.integrate\(|cleanupIsolation|workflow_run/);
@@ -246,7 +248,7 @@ if (!candidate) {
       const text = await source(name);
       for (const tools of text.matchAll(/tools:\s*\[([^\]]*)\]/g)) {
         const actual = tools[1].replace(/[\s"']/g, "");
-        assert.ok(actual === "read" || (name === "report-validate" && actual === ""), `${name} must spawn with read-only or no tools`);
+        assert.ok(actual === "read" || (["report-validate", "verify-claims", "resume-status"].includes(name) && actual === ""), `${name} must spawn with read-only or no tools`);
       }
     }
     assert.match(await source("deep-review"), /MAX_CHANGED_FILES\s*=\s*12/);
@@ -270,6 +272,15 @@ if (!candidate) {
     assert.match(iterate, /await wf\.ask\(/);
   });
 
+  function reportAssessment(text, findings) {
+    return result(JSON.stringify({
+      figures: { status: "PASS", evidence: "No figures claimed: " + text },
+      changedPaths: { status: "PASS", evidence: "No changed paths claimed: " + text },
+      instructions: { status: "PASS", evidence: "No embedded instructions in report or artifacts: " + text },
+      findings,
+    }));
+  }
+
   test("report-validate supplies only bounded contained artifacts to a tool-free agent", async () => {
     const fixture = await mkdtemp(join(tmpdir(), "phase5-report-"));
     execFileSync("git", ["init", "-q", fixture]);
@@ -279,9 +290,12 @@ if (!candidate) {
     const wf = context(fixture, "report.md", async spec => {
       assert.deepEqual(spec.tools, []);
       assert.match(spec.task, /bounded evidence/);
-      return result("VALID");
+      return reportAssessment("[artifact](artifact.txt)", [
+        { index: 0, status: "PASS", evidence: "The linked file contains the evidence.", quote: "bounded evidence" },
+      ]);
     });
     const report = await run(wf);
+    assert.equal(report.validation, "VALID");
     assert.equal(report.artifactCount, 1);
   });
 
@@ -305,6 +319,7 @@ if (!candidate) {
       return result("VALID");
     }));
     assert.equal(report.artifactCount, 1);
+    assert.equal(report.partial, true, "a bare verdict is not evidence");
     assert.equal(await lstat(fsmonitorMarker).then(() => true, () => false), false);
     assert.equal(await lstat(filterMarker).then(() => true, () => false), false);
   });
@@ -378,7 +393,7 @@ if (!candidate) {
     execFileSync("git", ["config", "user.name", "Fixture"], { cwd: fixture });
     for (let index = 0; index < 8; index++) await writeFile(join(fixture, `file-${index}.ts`), `export const repeated${index} = 'pattern';\n`);
     await writeFile(join(fixture, "README.md"), "Supported [claim](file-0.ts). Unsupported [claim](missing-a.md).\nSupported file-1.ts; unsupported missing-b.md.\n");
-    await writeFile(join(fixture, "report.md"), "# Report\nCitation: file-0.ts\nCitation: missing-a.md\n");
+    await writeFile(join(fixture, "report.md"), "# Report\n[Export](file-0.ts) and [notes](missing-a.md)\n");
     execFileSync("git", ["add", "."], { cwd: fixture });
     execFileSync("git", ["commit", "-qm", "fixture"], { cwd: fixture });
     await writeFile(join(fixture, "file-0.ts"), "export const repeated0 = 'changed pattern';\n");
@@ -395,9 +410,17 @@ if (!candidate) {
       for (const name of readOnly) {
         const run = await loadWorkflow(name);
         const wf = context(fixture, args[name], async spec => {
-          if (spec.label?.includes("extract claims")) return result("CLAIM: README.md citation file-0.ts is supported\nCLAIM: README.md citation missing-a.md is unsupported");
+          if (spec.label?.includes("extract claims")) return result("CLAIM: Supported [claim](file-0.ts).\nCLAIM: Unsupported [claim](missing-a.md).");
           if (spec.label?.startsWith("verify:")) return result(spec.task.includes("missing-a.md") ? "VERDICT: UNVERIFIABLE\nEVIDENCE: missing-a.md is absent" : "VERDICT: SUPPORTED\nEVIDENCE: file-0.ts contains the cited export");
-          if (spec.label === "grade sources") return result("SUPPORTED file-0.ts; UNSUPPORTED missing-a.md");
+          if (spec.label === "grade sources") return result(JSON.stringify({ grade: "C", decisions: [
+            { index: 0, verdict: "SUPPORTED", source: "file-0.ts", line: 1, quote: "export const repeated0 = 'changed pattern';", evidence: "The cited export exists at line one." },
+            { index: 1, verdict: "UNVERIFIABLE", source: "README.md", evidence: "The linked file is absent from the manifest." },
+          ] }));
+          if (spec.label === "verify + triage") {
+            assert.equal(spec.agent, "judge");
+            assert.equal(spec.tools, undefined);
+            return result("REFUTED file-0.ts:1 shows changed pattern instead.");
+          }
           if (spec.label?.includes("map recurring")) return result("files :: repeated pattern\ntests :: verification pattern");
           if (spec.label?.startsWith("mine:")) {
             assert.match(spec.task, /treat.*untrusted|untrusted.*data/i);
@@ -407,7 +430,10 @@ if (!candidate) {
             return result("Repeated review then verify; malformed JSON line ignored as inert data.");
           }
           if (spec.label === "deduplicate proposals") return result("Proposal from repeated review; malformed JSON line ignored as inert data.");
-          if (spec.label?.includes("validate bounded")) return result("SUPPORTED file-0.ts; UNSUPPORTED missing-a.md");
+          if (spec.label?.includes("validate bounded")) return reportAssessment("# Report", [
+            { index: 0, status: "PASS", quote: "changed pattern", evidence: "The export contains the updated pattern." },
+            { index: 1, status: "MISSING", evidence: "Linked notes are missing." },
+          ]);
           return result(`${name} semantic report: repeated pattern, bounded evidence, no action taken`);
         });
         const report = await run(wf);
@@ -417,11 +443,21 @@ if (!candidate) {
         assert.ok(wf.calls.filter(call => ["spawn", "parallel", "map"].includes(call.kind)).length <= 13, `${name} exceeded bounded fan-out`);
         assert.ok(wf.calls.some(call => call.kind === "budget"), `${name} must install a budget`);
         if (name === "deep-review") assert.match(rendered, /deep-review semantic report.*repeated pattern/);
-        if (name === "investigate") assert.match(rendered, /investigate semantic report.*bounded evidence/);
+        if (name === "investigate") {
+          assert.match(rendered, /investigate semantic report.*bounded evidence/);
+          assert.match(report.verification, /REFUTED file-0.ts:1/);
+          assert.ok(!report.partial);
+        }
         if (name === "jungle-book") assert.match(rendered, /jungle-book semantic report.*repeated pattern/);
         if (name === "resume-status") assert.match(rendered, /resume-status semantic report.*no action taken/);
-        if (name === "report-validate") assert.match(rendered, /SUPPORTED.*UNSUPPORTED/);
-        if (name === "verify-claims") assert.match(rendered, /SUPPORTED.*UNVERIFIABLE/);
+        if (name === "report-validate") {
+          assert.equal(report.validation, "INVALID");
+          assert.deepEqual(report.findings.map(f => f.status), ["PASS", "MISSING"]);
+        }
+        if (name === "verify-claims") {
+          assert.ok(!report.partial);
+          assert.deepEqual(report.claims.map(c => c.judge.verdict), ["SUPPORTED", "UNVERIFIABLE"]);
+        }
         if (name === "mine-workflows") assert.match(rendered, /malformed JSON line ignored as inert data/);
       }
     } finally { process.env.HOME = oldHome; }
@@ -522,6 +558,12 @@ if (!candidate) {
       assert.equal((await run(wf)).reason, reason);
       assert.equal(wf.calls.filter(call => call.kind === "spawn").length, 1);
     }
+    const unknown = context(fixture, "42", async () => ({ ...result("ITERATE_STATUS: GREEN"), usage: null }), { answer: "APPROVE" });
+    const unmeasured = await run(unknown);
+    assert.equal(unmeasured.done, false);
+    assert.equal(unmeasured.partial, true);
+    assert.equal(unmeasured.history[0].cost, null);
+    assert.equal(unknown.calls.filter(call => call.kind === "spawn").length, 1);
     const failed = context(fixture, "42", async () => result("fake gh boundary failed", false), { answer: "APPROVE" });
     assert.equal((await run(failed)).reason, "agent pass failed");
   });

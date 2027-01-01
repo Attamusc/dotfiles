@@ -57,23 +57,35 @@ function boundedFilesystemManifest(cwd: string): ManifestResult {
   }
 }
 
-function repositoryManifest(cwd: string): ManifestResult {
+function repositoryManifest(workspace: string): ManifestResult {
+  // Never widen a failed Git manifest to include ignored files.
   try {
-    const files = execFileSync("git", ["--no-optional-locks", "ls-files", "--cached", "--others", "--exclude-standard"], {
+    const cwd = fs.realpathSync(workspace);
+    let directory = cwd;
+    while (!process.env.GIT_DIR && !process.env.GIT_WORK_TREE &&
+           !fs.lstatSync(path.join(directory, ".git"), { throwIfNoEntry: false })) {
+      if (directory === path.dirname(directory)) return boundedFilesystemManifest(cwd);
+      directory = path.dirname(directory);
+    }
+    const files = execFileSync("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
       cwd,
       encoding: "utf8",
       timeout: 10_000,
       maxBuffer: 128 * 1024,
       stdio: ["ignore", "pipe", "ignore"],
-    }).split("\n").filter(Boolean).sort();
-    return files.length > MAX_MANIFEST_FILES
-      ? { files: [], error: `Repository manifest exceeds ${MAX_MANIFEST_FILES} files; refusing partial pattern analysis.` }
-      : { files };
-  } catch (error) {
-    if (error instanceof Error && /maxBuffer/i.test(error.message)) {
-      return { files: [], error: "Git manifest exceeded the bounded output buffer; refusing unbounded fallback." };
+    }).split("\0").filter(Boolean).sort();
+    if (files.length > MAX_MANIFEST_FILES) {
+      return { files: [], error: `Repository manifest exceeds ${MAX_MANIFEST_FILES} files; refusing partial pattern analysis.` };
     }
-    return boundedFilesystemManifest(cwd);
+    for (const file of files) {
+      const source = path.resolve(cwd, file);
+      if (/[\r\n]/.test(file) || !fs.lstatSync(source).isFile() || fs.realpathSync(source) !== source) {
+        return { files: [], error: "Cannot investigate symlinks, non-files or multiline paths." };
+      }
+    }
+    return { files };
+  } catch {
+    return { files: [], error: "Git manifest unavailable, oversized or contains a missing tracked path. No filesystem fallback." };
   }
 }
 
@@ -175,11 +187,7 @@ export default async function (wf: WorkflowContext) {
 
   // ---- Phase 3: Classify — SEPARATE judge with a self-contained contract ----
   try {
-    const classification = await wf.spawn({
-    agent: "workflow-reviewer",
-    label: "classify + migrate",
-    tools: ["read"],
-    task: [
+    const task = [
       `You are the classifier; the scouts only described and you judge. Do not depend on a skill being loaded.`,
       `Use this vocabulary exactly: Pattern = recurring solution; Friction = recurring cost; Creep = a local exception spreading; Signal = code that makes intent easy to infer; Drift = similar code diverging; Grain = the codebase's natural decomposition and change direction.`,
       `Be blunt and economical. Classify positive patterns to reinforce, negative patterns to replace, and inbetween patterns that require an explicit project decision.`,
@@ -200,9 +208,11 @@ export default async function (wf: WorkflowContext) {
       ``,
       `--- SCOUT OBSERVATIONS ---`,
       observations,
-    ].join("\n"),
-    timeoutMs: 12 * 60 * 1000,
-  });
+    ].join("\n");
+    if (Buffer.byteLength(task) > 56 * 1024 || task.includes("\0")) {
+      return wf.report({ partial: true, reason: "Judge task contains NUL or exceeds 56 KiB.", observations, manifest, usageTotal: wf.usage() });
+    }
+    const classification = await wf.spawn({ agent: "judge", label: "classify + migrate", task, timeoutMs: 12 * 60 * 1000 });
 
     if (!classification.ok) {
       return wf.report({

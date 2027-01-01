@@ -118,10 +118,17 @@ configuration fails rendering rather than falling back. Optional
 reviewer into Claude's configured permissions and effort. The review-only
 instructions are then guidance, not enforced restrictions. Validator remains
 restricted; use it when the job depends on the read-only tool allowlist. This selector is
-independent of model providers and does not select runners for other roles.
+independent of model providers. It also selects the Atta judge and prose-checker.
+Both remain restricted even with reviewer harness permissions. Enable these names
+only in an approved personal Conductor nativeRoles list. A local execution pilot
+can select a staged sibling of the pinned runtime with a 16-hex
+`piConductorLocalBuild` suffix in private Pi settings. Remove the suffix to
+return to the pinned package; this does not change the installer or trust.
 `workflow-reviewer` always uses Pi with the existing reviewer capabilities and
-provider mapping. The four saved review/synthesis workflows bind that explicit
-role because their host remains Pi-only; do not relax the workflow runner guard.
+provider mapping. Only `mine-workflows` keeps that Pi-only synthesis role; do not
+route history through a different provider implicitly. `deep-review`, `investigate`
+and `jungle-book` use the restricted `judge` without Pi overrides. `resume-status`
+uses a tool-free Pi scout. Keep the Pi runner guard intact.
 
 Claude review profiles pin runner version `2.1.325` and model `opus`.
 Without the reviewer opt-in they pin high thinking and use autonomous,

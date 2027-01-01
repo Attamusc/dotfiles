@@ -15,7 +15,7 @@
     "git:github.com/Attamusc/pi-interactive-subagents@47ab1de713733c9f86dbdf29e7e80ecc5434f6cc",
     "git:github.com/Attamusc/pi-television@eda8453fab02b88aa9cff04baf570e5a8741a8e7",
     "git:github.com/Attamusc/pi-lsp@9d26e3364cc1483f5556eba87fdf83157ac3dbe0",
-    "git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48",
+    "git:github.com/Attamusc/pi-workflows@8f7ba9c04a1aa3753c620a814c4eaf99043aea6b",
     "git:github.com/Attamusc/pi-goals@9bed238e9d2cb85005b446dbb71ebcd9a33eb735"
   ],
   "extensions": [],

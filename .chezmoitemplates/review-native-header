@@ -24,6 +24,7 @@ skills: verify-integration
 {{ end -}}
 ---
 
+{{ if not (get . "phase") -}}
 # {{ .name | title }} Agent
 
 This is an evidence-only review. The parent supplies the bounded diff, intent,
@@ -48,3 +49,4 @@ The profile's native tool and permission policy supplies the cooperative boundar
 these instructions are not an OS or path sandbox or certification of global plugins.
 {{ end -}}
 Only an already trusted workspace may run; never accept trust or permission prompts.
+{{- end }}

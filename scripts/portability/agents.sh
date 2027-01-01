@@ -82,7 +82,7 @@ expected_packages=[
     "git:github.com/Attamusc/pi-interactive-subagents@47ab1de713733c9f86dbdf29e7e80ecc5434f6cc",
     "git:github.com/Attamusc/pi-television@eda8453fab02b88aa9cff04baf570e5a8741a8e7",
     "git:github.com/Attamusc/pi-lsp@9d26e3364cc1483f5556eba87fdf83157ac3dbe0",
-    "git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48",
+    "git:github.com/Attamusc/pi-workflows@8f7ba9c04a1aa3753c620a814c4eaf99043aea6b",
     "git:github.com/Attamusc/pi-goals@9bed238e9d2cb85005b446dbb71ebcd9a33eb735",
 ]
 assert settings["packages"] == expected_packages
@@ -204,8 +204,8 @@ def check(root, gpt_provider, claude_provider, sol_model, expected_extensions, p
         assert actual == expected, (filename, actual, expected)
 
     task = (root / "atta-task.ts").read_text()
-    assert f'opus: "{claude_provider}/claude-opus-5.5"' in task
-    assert f'luna: "{gpt_provider}/gpt-6-luna"' in task
+    assert 'spec("judge", "alternative-opus"' in task
+    assert f'const lunaModel = "{gpt_provider}/gpt-6-luna"' in task
 
     answer = (root / "answer.ts").read_text()
     assert f'const PROVIDER_ID = "{gpt_provider}";' in answer
@@ -217,7 +217,7 @@ def check(root, gpt_provider, claude_provider, sol_model, expected_extensions, p
         "github-copilot/gpt-6.2-sol": {"reserveTokens": 65536},
     }
     assert settings["extensions"] == expected_extensions
-    managed = "git:github.com/Attamusc/pi-workflows@193c9edf7f2104704877588cf40c4460b45c7e48"
+    managed = "git:github.com/Attamusc/pi-workflows@8f7ba9c04a1aa3753c620a814c4eaf99043aea6b"
     assert settings["packages"].count(managed) == 1
     if root.name in ("pi-routing-private", "pi-routing-planner-private"):
         assert settings["packages"][-1] == "git:github.com/example/private-package@0123456789abcdef0123456789abcdef01234567"
